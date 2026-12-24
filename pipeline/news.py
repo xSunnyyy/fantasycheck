@@ -6,6 +6,7 @@ second signal: the player's team, or their position beside the name. A name alon
 """
 import html
 import re
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -105,11 +106,11 @@ def parse_feed(source: str, content: bytes) -> list[dict]:
         if urlsplit(link).scheme != "https" or not urlsplit(link).netloc:
             continue
         try:
-            time = parse_time(published)
+            when = parse_time(published)
         except (ValueError, TypeError):
             continue  # no believable time, so it cannot be shown honestly
         items.append({
-            "title": title, "link": link, "source": source, "time": time,
+            "title": title, "link": link, "source": source, "time": when,
             "context": " . ".join([title, *map(clean, fields.get("description", [])[:2]), *categories])[:3000],
         })
     if not items:
@@ -118,14 +119,20 @@ def parse_feed(source: str, content: bytes) -> list[dict]:
 
 
 def download(source: str) -> tuple[list[dict], str | None]:
-    try:
-        r = requests.get(FEEDS[source], timeout=30, headers={"User-Agent": "Mozilla/5.0 (compatible; rss-reader)"})
-        r.raise_for_status()
-        if len(r.content) > MAX_BYTES:
-            raise ValueError("feed is too large")
-        return parse_feed(source, r.content), None
-    except Exception as exc:  # one bad feed never stops the others
-        return [], f"{type(exc).__name__}: {exc}"[:200]
+    error = None
+    for wait in (5, 0):
+        try:
+            r = requests.get(FEEDS[source], timeout=30, headers={"User-Agent": "rss-reader/1.0", "Accept": "application/rss+xml, application/xml, text/xml"})
+            r.raise_for_status()
+            if not r.content:
+                raise ValueError(f"empty response, HTTP {r.status_code}")
+            if len(r.content) > MAX_BYTES:
+                raise ValueError("feed is too large")
+            return parse_feed(source, r.content), None
+        except Exception as exc:  # one bad feed never stops the others
+            error = f"{type(exc).__name__}: {exc}"[:200]
+            time.sleep(wait)
+    return [], error
 
 
 def normal(text: str) -> str:
