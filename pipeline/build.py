@@ -9,7 +9,7 @@ from pathlib import Path
 import nflreadpy
 import polars as pl
 
-from . import coaches, matchups, movement, news, sources, teams, transform, validate, weather
+from . import coaches, draft, matchups, movement, news, ratings, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -232,6 +232,15 @@ def main() -> None:
     }
 
     changed = [str(p.relative_to(DATA)) for p, content in output.items() if write_if_changed(p, content)]
+    if frames:  # ratings read the files just written
+        if history or not (DATA / "model.json").exists():
+            from . import backtest  # refit once a season, and whenever history is rebuilt
+            backtest.main()
+        model = read_json(DATA / "model.json", {})
+        rated = {"ratings.json": ratings.build(DATA, model, frames, output[DATA / "week.json"], read_json(DATA / "ratings.json", {}))}
+        if frames["schedules"]["home_score"].null_count() == 0:
+            rated["draft.json"] = draft.next_board(DATA, model, frames, season)
+        changed += [name for name, content in rated.items() if write_if_changed(DATA / name, content)]
     for s in [*statuses.values(), *output[DATA / "status.json"]["probes"]]:
         print(f"{s['state']:<12}{s['label']}" + (f" ({s['error']})" if s["error"] else ""))
     print(f"{len(changed)} files changed: {', '.join(changed[:10])}")

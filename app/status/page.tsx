@@ -1,5 +1,6 @@
-import { getCoaches, getCoverage, getIndex, getNews, getStatus, getUnmatched, getUnmatchedNews, getWeather } from "@/lib/data";
+import { getCoaches, getCoverage, getIndex, getModel, getNews, getStatus, getUnmatched, getUnmatchedNews, getWeather } from "@/lib/data";
 import type { Coach } from "@/lib/coaches";
+import type { PositionModel } from "@/lib/ratings";
 import { formatDay, formatTime, toRows, type Value } from "@/lib/types";
 
 const cell = "border-b border-line px-2.5 py-1.5 text-right whitespace-nowrap";
@@ -34,7 +35,34 @@ function Grid({ caption, seasons, data, suffix = "" }: {
   );
 }
 
+const words = (groups: string[] | undefined) => (groups?.length ? groups.map((g) => g.replaceAll("_", " ")).join(", ") : "none");
+
+function Tests({ caption, models, digits }: { caption: string; models: Record<string, PositionModel>; digits: number }) {
+  return (
+    <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="bg-band text-left"><tr>{["Position", "Method", "Average miss", "Order", "Used"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
+        {Object.entries(models).map(([position, m]) => (
+          <tbody key={position} className="border-t-2 border-line">
+            {m.tests.map((t, i) => (
+              <tr key={t.name}>
+                {i === 0 && <th scope="rowgroup" rowSpan={m.tests.length} className="px-2.5 py-1 text-left align-top">{position}<span className="block font-normal text-muted">{m.seasons[0]} to {m.seasons[1]}</span></th>}
+                <td className="px-2.5 py-1 whitespace-nowrap">{t.name}</td>
+                <td className="px-2.5 py-1">{t.miss.toFixed(digits)}</td>
+                <td className="px-2.5 py-1">{t.order?.toFixed(3) ?? "Not tested"}</td>
+                <td className="px-2.5 py-1">{t.name === m.used && <strong className="on px-1">Used</strong>}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
 export default function StatusPage() {
+  const model = getModel();
   const { sources, probes, season } = getStatus();
   const coverage = getCoverage();
   const index = getIndex();
@@ -114,9 +142,35 @@ export default function StatusPage() {
         <p className="max-w-[75ch]">Play-callers are recorded only where a source says so. That covers every 2026 offense as of the opener, but few defenses or past seasons. Scheme names are blank throughout.</p>
       </section>
 
-      <section className="grid gap-2">
+      <section id="tests" className="grid gap-2">
         <h2>Model test results</h2>
-        <p>Not available. Ratings and their tests arrive in Phase 5.</p>
+        <p className="max-w-[75ch]">
+          Each season was projected using earlier seasons only, including the choice of which inputs to keep. A method is used only if it beats every baseline on both measures.
+          Average miss is in half-PPR points, lower is better. Order runs from 0, no better than chance, to 1, a perfect ranking.
+        </p>
+        <h3 className="font-bold">Weekly ratings</h3>
+        <Tests caption="Weekly rating tests" models={model.weekly} digits={2} />
+        <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
+          <li>
+            <strong>Expert consensus still orders players better than this model:</strong>{" "}
+            {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => `${q} ${m.expert!.expert.toFixed(3)} against ${m.expert!.model.toFixed(3)}`).join(", ")}{" "}
+            (PPR, same players, {Math.max(...Object.values(model.weekly).map((m) => m.expert?.weeks ?? 0))} weeks). Those rankings can’t be republished here, so the site uses its own.
+          </li>
+          <li>Tests cover likely starters who played: the top {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => `${m.judged} ${q}s`).join(", ")} by recent average each week. Late scratches are not counted as misses.</li>
+          <li>Past weeks use the weather and starting quarterback that actually happened. Live ratings use a forecast and the depth chart, so expect them to do slightly worse.</li>
+          <li>The low to high range held {Object.entries(model.weekly).map(([q, m]) => `${Math.round((m.inside ?? 0) * 100)}% of ${q}`).join(", ")} results, against a goal of 60%.</li>
+          {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => <li key={q}><strong>{q}</strong> keeps {words(m.groups)}. Tested and left out: {words(m.dropped)}.</li>)}
+          <li><strong>K and DST</strong> use a simple method: their own average pulled toward the league’s, plus betting lines, a roof for kickers, and what the opponent usually gives up to defenses.</li>
+          <li>Weights were last fitted through week {model.trained_through[1]} of {model.trained_through[0]}. They are refitted when a new season starts.</li>
+        </ul>
+        <h3 className="font-bold">Draft board, once ADP exists</h3>
+        <Tests caption="Draft board tests with ADP" models={model.draft} digits={1} />
+        <h3 className="font-bold">Draft board, before ADP exists</h3>
+        <Tests caption="Draft board tests without ADP" models={model.draft_early} digits={1} />
+        <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
+          <li>Tests cover veterans with an ADP, full-season points. ADP’s own order scored {Object.entries(model.draft).filter(([, m]) => m.adp_order).map(([q, m]) => `${q} ${m.adp_order!.toFixed(3)}`).join(", ")} in PPR. With only six seasons, small gaps between methods mean little.</li>
+          <li>Rookies are projected from ADP alone, or from NFL draft position until ADP exists. Average miss with ADP: {Object.entries(model.draft).filter(([, m]) => m.rookie_miss).map(([q, m]) => `${q} ${m.rookie_miss!.toFixed(0)} points (${m.rookies_tested} players)`).join(", ")}. QB and TE are very small samples. Adding NFL draft position to ADP helped only at WR. Combine results, landing spot and vacated work did not clearly help anywhere.</li>
+        </ul>
       </section>
 
       <section className="grid gap-2">
@@ -130,7 +184,7 @@ export default function StatusPage() {
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
           <li>The trades file stops at April 17, 2026, so later trades show as “Not a listed trade”.</li>
           <li>{Object.keys(weather.games).length ? `${Object.keys(weather.games).length} outdoor games had no recorded temperature. They use Open-Meteo’s historical weather model for the kickoff hour, marked Estimate.` : "Some outdoor games, mostly in 2022, have no recorded temperature. Estimates have not been filled in yet."}</li>
-          <li>Weekly expert rankings start in late 2020.</li>
+          <li>Weekly expert rankings start in late 2020. They are used for testing only.</li>
         </ul>
       </section>
 

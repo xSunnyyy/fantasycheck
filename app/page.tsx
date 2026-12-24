@@ -2,7 +2,8 @@ import Link from "next/link";
 import { NewsList } from "@/components/News";
 import Team from "@/components/Team";
 import Updated from "@/components/Updated";
-import { getNews, getPlayers, getWeek } from "@/lib/data";
+import { getNews, getPlayers, getRatings, getWeek } from "@/lib/data";
+import { change, signed } from "@/lib/ratings";
 import { formatKickoff, formatSpread } from "@/lib/types";
 
 const FANTASY = ["QB", "RB", "FB", "WR", "TE", "K"];
@@ -14,6 +15,9 @@ export default function Home() {
     .filter((i) => FANTASY.includes(i.position) && (i.status === "Out" || i.status === "Doubtful"));
   // Only headlines tied to a player, so the list is about availability and roles rather than betting or features.
   const latest = getNews().items.filter((i) => i.players.length && ["Injury", "Roster move", "Coaching"].includes(i.type)).slice(0, 8);
+  const ratings = getRatings();
+  const movers = ratings.rows.map((r) => ({ ...r, move: change(r, ratings.before, 1) ?? 0 }))
+    .filter((r) => r.status !== "Out" && Math.abs(r.move) >= 1).sort((a, b) => Math.abs(b.move) - Math.abs(a.move)).slice(0, 8);
   const cell = "border-t border-line px-2.5 py-2 whitespace-nowrap";
   return (
     <>
@@ -46,6 +50,21 @@ export default function Home() {
           </div>
         </section>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        <section className="grid gap-2">
+          <h2>Biggest rating changes</h2>
+          <p className="text-sm text-muted">Projected half-PPR points (Estimate) and the change since week {ratings.before.week ?? "before"}.</p>
+          {movers.length === 0 ? <p>No rating has moved by a point or more.</p> : (
+            <ul className="border border-line bg-sheet text-sm">
+              {movers.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line px-2.5 py-2 first:border-t-0">
+                  <span><Link className="link font-semibold" href={`/player?id=${r.id}`}>{r.name}</Link> {r.position}, <Team team={r.team} /></span>
+                  <span>{r.points[1].toFixed(1)}, {r.move > 0 ? "▲" : "▼"} {signed(r.move)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link className="link justify-self-start" href="/rankings">All ratings</Link>
+        </section>
         <section className="grid gap-2">
           <h2>Fantasy players out or doubtful</h2>
           <p className="text-sm text-muted">From this week’s official reports. Teams that haven’t filed a final report yet aren’t listed.</p>

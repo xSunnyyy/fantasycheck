@@ -37,7 +37,7 @@ export function NewsList({ items, players, limit = 50 }: { items: Headline[]; pl
   );
 }
 
-export function NoteList({ notes, players }: { notes: Note[]; players?: Player[] }) {
+export function NoteList({ notes, players }: { notes: Note[]; players?: Pick<Player, "id" | "name">[] }) {
   const names = new Map((players ?? []).map((p) => [p.id, p.name]));
   return (
     <ul className="border border-line bg-sheet text-sm">

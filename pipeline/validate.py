@@ -11,6 +11,7 @@ class ValidationError(Exception):
 # Columns the pipeline reads, and the key that must be unique.
 RULES = {
     "stats": (["player_id", "game_id", "season", "week", "team", "position", "passing_yards", "targets"], ["player_id", "game_id"]),
+    "team_stats": (["team", "opponent_team", "season", "week", "def_sacks", "def_tds", "fg_made"], ["team", "season", "week"]),
     "snaps": (["pfr_player_id", "game_id", "season", "week", "team", "offense_snaps", "offense_pct"], ["pfr_player_id", "game_id"]),
     "rosters": (["gsis_id", "full_name", "team", "position", "season"], None),
     "schedules": (["game_id", "season", "week", "home_team", "away_team", "gameday"], ["game_id"]),
@@ -47,7 +48,7 @@ def check_frame(source: str, frame: pl.DataFrame, previous_rows: int | None = No
         if duplicates:
             problems.append(f"{duplicates} duplicate rows on {key}")
     for column, (low, high) in LIMITS.items():
-        if column in frame.columns:
+        if column in frame.columns and (source != "team_stats" or column == "week"):  # these are player limits
             bad = frame.filter((pl.col(column) < low) | (pl.col(column) > high)).height
             if bad:
                 problems.append(f"{bad} rows with {column} outside {low} to {high}")

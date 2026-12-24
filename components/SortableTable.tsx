@@ -4,16 +4,21 @@ import type { Row, Value } from "@/lib/types";
 import Link from "next/link";
 import Team from "./Team";
 
-export type Column = { key: string; label: string; title?: string; format?: "percent" | "decimal" | "hundredths" | "team" | "player" | "text" };
+export type Column = { key: string; label: string; title?: string; format?: "percent" | "decimal" | "hundredths" | "team" | "player" | "text" | "change" | "spots"; render?: (row: Row) => React.ReactNode };
 
 function Cell({ column, row }: { column: Column; row: Row }) {
   const value = row[column.key];
+  if (column.render) return column.render(row);
   if (column.format === "team") return <Team team={value as string | null} link />;
   if (value === null || value === undefined) return <span className="text-muted">Not available</span>;
   if (column.format === "player") return <Link className="link font-semibold" href={`/player?id=${row.id}`}>{value}</Link>;
   if (column.format === "percent") return <>{Math.round(Number(value) * 100)}%</>;
   if (column.format === "decimal") return <>{Number(value).toFixed(1)}</>;
   if (column.format === "hundredths") return <>{Number(value).toFixed(2)}</>;
+  if (column.format === "change" || column.format === "spots") {
+    const n = Number(value);
+    return <>{n > 0 ? "▲ +" : n < 0 ? "▼ −" : ""}{Math.abs(n).toFixed(column.format === "spots" ? 0 : 1)}</>;
+  }
   return <>{value}</>;
 }
 

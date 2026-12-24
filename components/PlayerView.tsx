@@ -2,13 +2,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
+import { FORMAT_INDEX, FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
 import { callers, people, staff, useCoaches } from "@/lib/coaches";
+import { change, signed, useRatings } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
 import { Loading, ScoringToggle, Select } from "./Controls";
 import { RelatedNews } from "./News";
+import { Reasons } from "./RankingsView";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
 
@@ -143,6 +145,35 @@ function Timeline({ data, season }: { data: PlayerData; season: number }) {
   );
 }
 
+function WeekRating({ id }: { id: string }) {
+  const { data, failed } = useRatings();
+  const [format] = useFormat();
+  if (!data) return failed ? <p role="alert">This week’s rating didn’t load.</p> : null;
+  const f = FORMAT_INDEX[format];
+  const rating = data.rows.find((r) => r.id === id);
+  if (!rating) return <p className="text-sm text-muted">No week {data.week} rating: only expected regulars on teams that play this week are rated.</p>;
+  const better = data.rows.filter((r) => r.position === rating.position && r.status !== "Out" && r.points[f] > rating.points[f]).length;
+  const moved = change(rating, data.before, f);
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h2>Week {data.week} rating, {rating.home < 0 ? "at" : "vs"} {rating.opp}</h2>
+      {rating.status === "Out" ? <p><strong className="text-warn">Out</strong>, so not rated.</p> : (
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 border border-line bg-sheet p-3">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
+            <div><dt>Projected, {FORMATS[format]}</dt><dd>{rating.points[f].toFixed(1)} <span className="bg-band px-1 text-xs">Estimate</span></dd></div>
+            <div><dt>Low to high</dt><dd>{rating.low[f].toFixed(1)} to {rating.high[f].toFixed(1)}</dd></div>
+            <div><dt>Rank</dt><dd>{rating.position}{better + 1}</dd></div>
+            <div><dt>Since week {data.before.week ?? "before"}</dt><dd>{moved === null ? missing : signed(moved)}</dd></div>
+            {rating.status && <div><dt>Injury report</dt><dd className="text-warn">{rating.status}</dd></div>}
+          </dl>
+          <div className="text-sm"><Reasons rating={rating} /></div>
+        </div>
+      )}
+      <p className="text-sm text-muted">The range covers the middle 6 in 10 past results. The + and − figures are half-PPR points against a typical regular. <Link className="link" href="/status#tests">How it tested</Link></p>
+    </section>
+  );
+}
+
 export default function PlayerView({ index }: { index: Index }) {
   const id = useSearchParams().get("id");
   const list = usePlayers();
@@ -175,8 +206,9 @@ export default function PlayerView({ index }: { index: Index }) {
         </dl>
         <Link className="link mt-2 justify-self-start" href={`/compare?ids=${player.id}`}>Compare with other players</Link>
       </div>
-      <RelatedNews player={player.id} />
       <ScoringToggle />
+      <WeekRating id={player.id} />
+      <RelatedNews player={player.id} />
       {!data ? <Loading failed={failed} what="stats" /> : years.length === 0 ? <p>No NFL games with an offensive snap or a recorded stat yet.</p> : (
         <>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2">

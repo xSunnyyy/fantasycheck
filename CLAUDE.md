@@ -4,8 +4,8 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Status
 
-- Phases 1 (foundation), 2 (core research, all seasons from 2016), 3 (coaches, movement, weather) and 4 (news, Claude notes): built.
-- Next, Phase 5: ratings. Then 6 My Team.
+- Phases 1 (foundation), 2 (core research, all seasons from 2016), 3 (coaches, movement, weather) and 4 (news, Claude notes) and 5 (ratings, backtests, draft board): built.
+- Next, Phase 6: My Team.
 
 ## Architecture
 
@@ -16,6 +16,9 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - `pipeline/reference/coordinators.csv` is edited by hand: OC, DC, plus OPC and DPC for play-callers without the title, and HC rows that correct the schedule. Every row needs a source. Blank means no source supports a value. After editing, update `CHECKED` in `coaches.py`.
 - `coaches.json`, `trades.json` and `movement/{season}.json` feed the Coaches, Movement and player timeline views. `weather.json` stores estimates for past games once; a history rebuild repeats until every completed season has been filled.
 - When a new season starts, the next run rebuilds history by itself.
+- `ratings.py` computes every weekly input in `Panel.features`, which the backtest and live ratings share and which reads only earlier weeks. `draft.py` does the same for a season. `backtest.py` runs the walk-forward tests, picks inputs, fits weights and writes `model.json` and the live season's `draft.json`.
+- Daily runs only apply `model.json` to write `ratings.json`. The backtest reruns when history is rebuilt (each new season), or by hand after changing an input. Once every game is played, daily runs build next season's board.
+- `ratings.json` keeps last week's projections in `before` for the change column.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
 - `news.json` keeps 14 days of headlines with tags and the time each was first seen. A player tag needs a RotoWire ID, or a full name plus the player's team or position. Names that fail go to `unmatched/news.json`.
@@ -26,7 +29,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 ## Commands
 
 - Site: `npm ci`, `npm run dev`, `npm run build`
-- Pipeline: `python -m pytest -q pipeline`, `python -m pipeline.build [--history]`, `python -m pipeline.coverage`, `python -m pipeline.notes start|find|check|publish`
+- Pipeline: `python -m pytest -q pipeline`, `python -m pipeline.build [--history]`, `python -m pipeline.coverage`, `python -m pipeline.backtest` (about a minute), `python -m pipeline.notes start|find|check|publish`
 
 ## Hard rules
 
@@ -53,4 +56,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - nflverse schedules miss some midseason head-coach changes, mostly since 2024. Compare with Wikipedia team-season pages when updating the CSV. One-game stand-ins are left out.
 - Open-Meteo refuses some shared cloud addresses with HTTP 429. It works from GitHub Actions.
 - ESPN's RSS feed answers GitHub Actions with an empty HTTP 202, so `news.py` reads ESPN's public news endpoint instead, which also carries player IDs. RotoWire's feed holds only five items.
-- Weekly expert rankings start in late 2020. Use them for testing and do not republish them.
+- Weekly expert rankings start in late 2020. Use them for testing and do not republish them. They order players slightly better than the weekly model at every position.
+- ADP beats every draft projection tried at QB, RB and TE. Production adds a little only at WR. Combine results, landing spot and vacated work did not help rookies.
+- Fantasy Football Calculator ADP has no shared IDs, so `match_adp` needs name plus position, and team for namesakes.
+- The depth chart's first healthy QB started 96% of games in 2025 and 2026, better than assuming last week's starter.

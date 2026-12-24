@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { News } from "./news";
+import type { Model, Ratings } from "./ratings";
 import { toRows, type Coverage, type Index, type Player, type Status, type Table, type Week } from "./types";
 
 const read = (name: string) => JSON.parse(readFileSync(join(process.cwd(), "public/data", name), "utf8"));
@@ -11,6 +12,8 @@ export const getCoverage = (): Coverage => read("coverage.json");
 export const getWeek = (): Week => read("week.json");
 export const getWeather = (): { games: Record<string, unknown>; seasons: number[] } => read("weather.json");
 export const getCoaches = (): { checked: string; columns: string[]; rows: unknown[][] } => read("coaches.json");
+export const getRatings = (): Ratings => read("ratings.json");
+export const getModel = (): Model => read("model.json");
 export const getNews = (): News => read("news.json");
 export const getPlayers = (ids: Set<string>): Player[] => {
   const { columns, rows }: Table = read("players.json");

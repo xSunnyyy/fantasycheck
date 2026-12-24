@@ -1,10 +1,11 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 
+import numpy as np
 import polars as pl
 import pytest
 
-from pipeline import build, coaches, matchups, movement, news, notes, sources, teams, transform, validate, weather
+from pipeline import backtest, build, coaches, draft, matchups, movement, news, notes, ratings, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -340,3 +341,82 @@ def test_published_notes_outlive_their_headlines():
     data = {"read_through": None, "notes": [NOTE]}
     assert notes.problems(data, [NOTE], [], {"a"}, NOW + timedelta(days=3)) == []
     assert "already has a note" in " ".join(notes.problems({"read_through": None, "notes": [NOTE, NOTE]}, [NOTE], [], {"a"}, NOW))
+
+
+def log(season, week, points, team="BUF", opp="MIA", type="REG"):
+    values = {c: 0 for c in [*transform.STATS, *transform.RED_ZONE]}
+    return values | {"season": season, "week": week, "team": team, "opp": opp, "type": type, "snap_pct": 0.8, "air_yards_share": 0.2,
+                     "targets": 8, "receiving_yards": points * 10, "std": points, "half": points + 2, "ppr": points + 4}
+
+
+def panel(extra=()):
+    """Two receivers through 2025 week 6. `extra` adds later games, which must never change an earlier projection."""
+    games = [log(2024, w, 8 + w % 3) for w in range(1, 18)] + [log(2025, w, 10 + w) for w in range(1, 7)]
+    person = {"name": "A", "position": "WR", "birth_date": "1999-01-01", "draft_pick": 10, "injuries": {(2025, 9): ("Out", None)}, "man_edge": {}}
+    schedule = [{"season": 2025, "week": w, "home_team": "BUF", "away_team": "MIA", "location": "Home", "total_line": 44.0, "spread_line": 4.0, "roof": "outdoors",
+                 "game_type": "REG", "home_score": 20 if w < 7 or extra else None, "away_score": 10, "home_qb_id": "q1" if w < 7 else f"q{w}", "away_qb_id": "z"} for w in range(1, 12)]
+    people = {"a": person | {"games": [*games, *extra]}, "b": person | {"name": "B", "games": [log(2024, 1, 5), log(2025, 2, 6), *extra]}}
+    return ratings.Panel(people, schedule, [], {})
+
+
+def test_projection_inputs_never_see_the_future():
+    later = [log(2025, w, 60, opp="NYJ" if w == 8 else "MIA") for w in range(7, 12)]  # week 7 itself and beyond
+    args = ("a", (2025, 7), "BUF", "q1", set())
+    known, tampered = panel().features(*args), panel(later).features(*args)
+    assert known == tampered
+    assert known["season_avg_std"] == 13.5 and known["games_before"] == 23
+    assert panel(later).features("a", (2025, 9), "BUF", "q1", set())["season_avg_std"] > 13.5  # those games do count afterwards
+
+
+def test_projections_learn_and_ranges_contain():
+    rows = [{"x": float(i), "noise": float(i * 7 % 5), "y": 3.0 * i + 1} for i in range(200)]
+    model = ratings.fit(rows, ["x", "noise"], "y")
+    assert ratings.predict(model, [{"x": 100.0, "noise": 2.0}])[0] == pytest.approx(301, abs=30)
+    assert ratings.predict(model, [{"x": -500.0, "noise": 2.0}])[0] == 0  # never negative
+    spread = ratings.ranges(np.arange(100.0), np.tile([-10.0, -5.0, 0.0, 5.0, 10.0], 20))
+    low, high = ratings.low_high(spread, 50.0)
+    assert low < 50 < high and ratings.low_high(spread, 1.0)[0] == 0
+
+
+def test_the_model_is_used_only_when_it_wins_on_both_measures():
+    labels = {"a": "A", "b": "B"}
+    assert backtest.verdict({"model": [(5.0, 0.4)], "a": [(5.5, 0.3)], "b": [(5.2, 0.35)]}, labels)[0] == "model"
+    assert backtest.verdict({"model": [(5.0, 0.3)], "a": [(5.5, 0.31)], "b": [(9.0, 0.1)]}, labels)[0] == "a"
+
+
+def test_backtest_choices_ignore_later_seasons():
+    rng = np.random.default_rng(1)
+    def seasons(trap):
+        by = {}
+        for s in range(2017, 2023):
+            by[s] = []
+            for w in range(1, 6):
+                for r in range(30):
+                    good, other = rng.normal(), rng.normal()
+                    actual = 10 + 3 * good + (9 * other if s >= trap else 0)
+                    by[s].append({"season": s, "week": w, "rank": r, "good": good, "other": other, "y_half": actual, "base": 0.0})
+        return by
+    names = {"production": ["base"], "good": ["good"], "other": ["other"]}
+    pick = lambda by: backtest.choose(by, ["good", "other"], lambda g, _: [n for k in g for n in names[k]], 30, 2021, 2019, 0.02)
+    assert pick(seasons(2021)) == ["production", "good"]  # "other" only starts to matter in 2021, which must stay unseen
+    assert "other" in pick(seasons(2017))
+
+
+def test_defense_scoring():
+    names = ["passing_tds", "rushing_tds", "special_teams_tds", "def_tds", "fumble_recovery_tds", "fg_made", "pat_made", "passing_2pt_conversions", "rushing_2pt_conversions",
+             "def_safeties", "def_2pt_made", "def_sacks", "def_interceptions", "fumble_recovery_opp", "def_punt_blocks", "def_pat_blocks", "def_fg_blocks"]
+    side = {n: 0 for n in names} | {"season": 2025, "week": 1, "season_type": "REG"}
+    stats = pl.DataFrame([
+        side | {"team": "BUF", "opponent_team": "MIA", "def_sacks": 3, "def_interceptions": 1, "def_tds": 1, "pat_made": 1},
+        side | {"team": "MIA", "opponent_team": "BUF", "fg_made": 2},
+    ])
+    assert {g["team"]: g["points"] for g in ratings.defense_points(stats)} == {"BUF": 3 + 2 + 6 + 7, "MIA": 4}  # allowed 6, allowed 7
+
+
+def test_adp_needs_name_and_position_and_team_for_namesakes():
+    person = lambda n, p: {"display_name": n, "football_name": n.split()[0], "common_first_name": None, "last_name": n.split()[1], "position": p}
+    people = {"1": person("Mike Williams", "WR"), "2": person("Mike Williams", "WR"), "3": person("Josh Allen", "LB"), "4": person("Marquise Brown", "WR")}
+    listed = [{"name": n, "position": p, "team": t, "adp": 1.0} for n, p, t in
+              [("Mike Williams", "WR", "LAC"), ("Josh Allen", "QB", "BUF"), ("Hollywood Brown", "WR", "BAL"), ("Rams Defense", "DEF", "LAR")]]
+    found, missed = draft.match_adp(listed, people, {"1": "LAC", "2": "NYJ", "3": "JAX", "4": "BAL"})
+    assert found == {"1": 1.0, "4": 1.0, "DST-LA": 1.0} and [m["name"] for m in missed] == ["Josh Allen"]

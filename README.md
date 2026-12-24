@@ -27,7 +27,9 @@ python3 -m venv .venv
 - `pipeline.build --history` also rebuilds completed seasons, which daily runs leave alone.
 - `pipeline.coverage` remeasures what each source covers. It downloads about 1 GB.
 
-A rebuild with `--history` also downloads about 1 GB and takes under a minute on a fast connection.
+- `pipeline.backtest` retests and refits the ratings in about a minute. Run it after changing an input. It also runs by itself when a new season starts.
+
+A rebuild with `--history` also downloads about 1 GB, and takes a minute or two on a fast connection.
 
 ## Automatic updates
 

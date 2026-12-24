@@ -20,6 +20,7 @@ TEAM_COLUMNS = ["team", "opponent", "opponent_team", "club_code", "home_team", "
 # id -> (label, nflverse release tag, loader taking a season)
 SOURCES = {
     "stats": ("Weekly player stats", "stats_player", nflreadpy.load_player_stats),
+    "team_stats": ("Weekly team stats", "stats_team", lambda s: nflreadpy.load_team_stats([s - 1, s])),  # last season too, for defense averages
     "snaps": ("Snap counts", "snap_counts", nflreadpy.load_snap_counts),
     "rosters": ("Rosters", "rosters", nflreadpy.load_rosters),
     "schedules": ("Schedule and results", "schedules", nflreadpy.load_schedules),
