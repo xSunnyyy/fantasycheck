@@ -1,10 +1,11 @@
-"""Headlines from public RSS feeds, tagged to players and teams with rules.
+"""Headlines from public feeds, tagged to players and teams with rules.
 
 Only the headline, link, source and time are kept. Summaries and categories help with tagging and are then dropped.
-A player is tagged by ID where the feed links one (RotoWire). Otherwise the full name must appear together with a
+A player is tagged by ID where the feed gives one (RotoWire, ESPN). Otherwise the full name must appear together with a
 second signal: the player's team, or their position beside the name. A name alone is never enough.
 """
 import html
+import json
 import re
 import time
 import unicodedata
@@ -18,7 +19,8 @@ import polars as pl
 import requests
 
 FEEDS = {
-    "ESPN": "https://www.espn.com/espn/rss/nfl/news",
+    # ESPN's RSS feed is empty for GitHub's servers. This public endpoint is not, and it carries player IDs.
+    "ESPN": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50",
     "CBS Sports": "https://www.cbssports.com/rss/headlines/nfl/",
     "Yahoo Sports": "https://sports.yahoo.com/nfl/rss/",
     "ProFootballTalk": "https://profootballtalk.nbcsports.com/feed/",
@@ -86,7 +88,25 @@ def stamp(when: datetime) -> str:
     return when.strftime("%Y-%m-%dT%H:%MZ")
 
 
+def parse_espn(content: bytes) -> list[dict]:
+    items = []
+    for a in json.loads(content)["articles"]:
+        link = (a.get("links", {}).get("web", {}).get("href") or "").replace("http://", "https://", 1)
+        title = clean(a.get("headline"))
+        if title and not AD.search(title) and link.startswith("https://www.espn.com/") and a.get("published"):
+            items.append({
+                "title": title, "link": link, "source": "ESPN", "time": parse_time(a["published"]),
+                "context": f"{title} . {clean(a.get('description'))}"[:3000],
+                "espn_ids": [str(c["athleteId"]) for c in a.get("categories", []) if c.get("type") == "athlete" and c.get("athleteId")],
+            })
+    if not items:
+        raise ValueError("feed has no usable headlines")
+    return items
+
+
 def parse_feed(source: str, content: bytes) -> list[dict]:
+    if source == "ESPN":
+        return parse_espn(content)
     if b"<!ENTITY" in content:
         raise ValueError("feed defines XML entities")
     items = []
@@ -122,7 +142,7 @@ def download(source: str) -> tuple[list[dict], str | None]:
     error = None
     for wait in (5, 0):
         try:
-            r = requests.get(FEEDS[source], timeout=30, headers={"User-Agent": "rss-reader/1.0", "Accept": "application/rss+xml, application/xml, text/xml"})
+            r = requests.get(FEEDS[source], timeout=30, headers={"User-Agent": "rss-reader/1.0", "Accept": "application/rss+xml, application/xml, application/json"})
             r.raise_for_status()
             if not r.content:
                 raise ValueError(f"empty response, HTTP {r.status_code}")
@@ -153,7 +173,7 @@ class Tagger:
         self.people = {
             r["gsis_id"]: {"position": r["position"], "teams": {r["latest_team"]}, "names": {r["display_name"]}} for r in recent.to_dicts()
         }
-        self.rotowire = {}
+        self.rotowire, self.espn = {}, {}
         for r in rosters.filter(pl.col("gsis_id").is_not_null()).to_dicts():
             person = self.people.setdefault(r["gsis_id"], {"position": r["position"], "teams": set(), "names": set()})
             person["teams"].add(r["team"])
@@ -163,6 +183,8 @@ class Tagger:
                 person["names"].add(f"{r['football_name']} {r['last_name']}")
             if r["rotowire_id"]:
                 self.rotowire[str(r["rotowire_id"])] = r["gsis_id"]
+            if r["espn_id"]:
+                self.espn[str(r["espn_id"])] = r["gsis_id"]
         self.names: dict[str, set[str]] = {}
         for player_id, person in self.people.items():
             for name in person["names"]:
@@ -185,7 +207,10 @@ class Tagger:
             return ([found] if found in self.published else []), ([] if found else [item["title"].split(":")[0]])
         title, text = normal(item["title"]), normal(item["context"])
         title_words, words = set(re.sub(r"\b(\w+)s\b", r"\1 \1s", title).split()), text.split()
-        tagged, unsure = [], []
+        # ESPN lists everyone a story touches. Only people its headline names count.
+        listed = [self.espn[i] for i in item.get("espn_ids", []) if i in self.espn]
+        named = [p for p in listed if any(set(name_key(n).split()[-1:]) & title_words for n in self.people[p]["names"])]
+        tagged, unsure = [p for p in named if p in self.published], []
         # Names are two to four words long, so check every such run against the index.
         seen = dict.fromkeys(" ".join(words[i:i + n]) for i in range(len(words)) for n in (4, 3, 2))
         for run in seen:
@@ -196,6 +221,8 @@ class Tagger:
             if not title_words & {key.split()[0], key.split()[-1]}:
                 continue
             matches = [p for p in self.names[key] if self._confirmed(p, key, text, item["context"])]
+            if self.names[key] & set(named):
+                continue
             if len(matches) == 1:
                 tagged += [p for p in matches if p in self.published and p not in tagged]
             elif key in title and self.names[key] & self.published:
@@ -217,7 +244,7 @@ def merge(previous: dict, feeds: dict[str, tuple[list[dict], str | None]], tagge
     """Old headlines plus new ones, and a report of names that could not be matched."""
     oldest = stamp(now - timedelta(days=KEEP_DAYS))
     # RotoWire links to the player rather than the story, so its headline is part of the key.
-    key = lambda i: (i["link"], i["title"] if i["source"] == "RotoWire" else "")
+    key = lambda i: (re.sub(r"(/id/\d+).*", r"\1", i["link"]), i["title"] if i["source"] == "RotoWire" else "")
     kept = {key(i): i for i in previous.get("items", []) if i["added"] >= oldest}
     titles = {normal(i["title"]): k for k, i in kept.items()}
     unmatched = []

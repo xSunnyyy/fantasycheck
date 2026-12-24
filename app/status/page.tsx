@@ -142,7 +142,7 @@ export default function StatusPage() {
           ))}
         </ul>
         <p className="max-w-[75ch]">
-          Only the headline, link, source and time are kept, for 14 days. Promo-code ads and exact reprints are dropped. RotoWire tags use its player ID.
+          Only the headline, link, source and time are kept, for 14 days. Promo-code ads and exact reprints are dropped. RotoWire and ESPN tags use their player IDs.
           Elsewhere a full name counts only beside the player’s team or position.
           RotoWire’s feed holds five updates at a time, so most of its updates between runs are missed.
         </p>

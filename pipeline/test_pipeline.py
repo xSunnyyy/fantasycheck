@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
@@ -251,7 +252,7 @@ def tagger():
     ]
     players = pl.DataFrame([{"gsis_id": i, "display_name": n, "position": p, "latest_team": t, "last_season": 2026} for i, n, p, t in names])
     rosters = pl.DataFrame([
-        {"gsis_id": i, "full_name": n, "football_name": n.split()[0], "last_name": n.split()[1], "position": p, "team": t, "rotowire_id": f"10{i}"}
+        {"gsis_id": i, "full_name": n, "football_name": n.split()[0], "last_name": n.split()[1], "position": p, "team": t, "rotowire_id": f"10{i}", "espn_id": f"9{i}"}
         for i, n, p, t in names
     ])
     return news.Tagger(players, rosters, 2026, {"a", "c", "d", "e"})
@@ -279,11 +280,19 @@ def test_rotowire_headlines_join_on_id():
     assert tagger().players(item) == (["a"], [])
 
 
+def test_espn_headlines_join_on_id_when_the_headline_names_the_player():
+    assert tagger().players(headline("Brown trending toward playing") | {"espn_ids": ["9d", "9c"]}) == (["d"], [])
+    assert tagger().players(headline("Justin Jefferson speaks") | {"espn_ids": ["9b"]}) == ([], [])  # the linebacker
+    story = {"headline": "A", "published": "2026-12-24T20:00:00Z", "links": {"web": {"href": "http://www.espn.com/x/_/id/5/a"}}, "categories": [{"type": "athlete", "athleteId": 7}]}
+    (item,) = news.parse_feed("ESPN", json.dumps({"articles": [story, story | {"links": {"web": {"href": "https://evil.example/"}}}]}).encode())
+    assert (item["link"], item["espn_ids"]) == ("https://www.espn.com/x/_/id/5/a", ["7"])
+
+
 def test_feed_parsing():
     feed = b"""<rss><channel><item><title>Bears&amp;#39; win</title><link>https://x.com//a</link><pubDate>Thu, 24 Dec 2026 12:33:00 PM PST</pubDate></item>
     <item><title>Bad link</title><link>javascript:alert(1)</link><pubDate>Thu, 24 Dec 2026 20:00:00 GMT</pubDate></item>
     <item><title>No time</title><link>https://x.com/b</link></item></channel></rss>"""
-    (item,) = news.parse_feed("ESPN", feed)
+    (item,) = news.parse_feed("CBS Sports", feed)
     assert (item["title"], item["link"], news.stamp(item["time"])) == ("Bears' win", "https://x.com/a", "2026-12-24T20:33Z")
     assert news.stamp(news.parse_time("Thu, 24 Dec 2026 12:05:00 AM EST")) == "2026-12-24T05:05Z"
 
