@@ -7,7 +7,7 @@ export default function ThemeToggle() {
     localStorage.setItem("theme", next);
   }
   return (
-    <button onClick={toggle} aria-label="Theme: switch between light and dark theme" className="min-h-11 cursor-pointer border border-line px-3 text-sm">
+    <button onClick={toggle} aria-label="Theme: switch between light and dark theme" className="min-h-11 cursor-pointer border border-line px-2 text-sm sm:px-3">
       Theme
     </button>
   );

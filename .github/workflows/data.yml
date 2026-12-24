@@ -11,6 +11,9 @@ on:
       timezone: "America/New_York"
     - cron: "17 7 * 3-8 1" # weekly in the off-season
       timezone: "America/New_York"
+  push: # rebuild when the pipeline itself changes; the job's own commits never retrigger it
+    branches: [main]
+    paths: ["pipeline/**", ".github/workflows/data.yml"]
   workflow_dispatch:
     inputs:
       history:

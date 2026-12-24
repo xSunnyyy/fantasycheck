@@ -34,7 +34,7 @@ python3 -m venv .venv
 - September to February: daily at 7:17 a.m., plus Sundays at 11:35 a.m. and 12:20 p.m.
 - March to August: Mondays at 7:17 a.m.
 
-GitHub can start scheduled runs late. To run one yourself, go to **Actions > Update data > Run workflow**.
+It also runs when pipeline code changes on `main`. GitHub can start scheduled runs late. To run one yourself, go to **Actions > Update data > Run workflow**.
 
 If a source is down, the run uses the last cached copy and marks that source stale. If data fails validation, the run fails and the site keeps the last good data.
 
