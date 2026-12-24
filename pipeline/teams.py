@@ -98,18 +98,18 @@ def tendencies(plays: pl.DataFrame, side: str) -> pl.DataFrame:
         "hit_rate": rate((pl.col("qb_hit") == 1) | (pl.col("sack") == 1), passing),
         "pressure_rate": rate(pl.col("was_pressure"), passing),
         "blitz_rate": rate(pl.col("n_blitzers") > 0, passing),
-        "motion_rate": rate(pl.col("is_motion")),
-        "play_action_rate": rate(pl.col("is_play_action"), passing),
-        "screen_rate": rate(pl.col("is_screen_pass"), passing),
-        "personnel_11_rate": rate(pl.col("personnel") == "11"),
-        "personnel_12_rate": rate(pl.col("personnel") == "12"),
-        "personnel_21_rate": rate(pl.col("personnel") == "21"),
     }
     if side == "posteam":
         metrics |= {
             "pass_over_expected": (pl.col("pass_oe").mean() / 100).round(4),
             "shotgun_rate": rate(pl.col("shotgun")), "no_huddle_rate": rate(pl.col("no_huddle")),
             "air_yards": pl.col("air_yards").filter(passing).mean().round(1),
+            "motion_rate": rate(pl.col("is_motion")),
+            "play_action_rate": rate(pl.col("is_play_action"), passing),
+            "screen_rate": rate(pl.col("is_screen_pass"), passing),
+            "personnel_11_rate": rate(pl.col("personnel") == "11"),
+            "personnel_12_rate": rate(pl.col("personnel") == "12"),
+            "personnel_21_rate": rate(pl.col("personnel") == "21"),
         }
     else:
         coverage = pl.col("defense_coverage_type")
@@ -149,7 +149,7 @@ def target_split(logs: pl.DataFrame) -> dict[str, dict]:
 
 def head_coaches(schedule: pl.DataFrame) -> dict[str, list[list]]:
     """Each team's head coaches that season, in order, as [name, first week, last week]."""
-    played = schedule.filter(pl.col("home_score").is_not_null()) if schedule["home_score"].is_not_null().any() else schedule
+    played = schedule.filter(pl.col("home_score").is_not_null() | (pl.col("week") == 1))  # week 1 names a coach before a team has played
     out: dict[str, list[list]] = {}
     for home, away, hc, ac, week in played.sort("gameday").select("home_team", "away_team", "home_coach", "away_coach", "week").rows():
         for team, coach in ((home, hc), (away, ac)):
@@ -162,22 +162,24 @@ def head_coaches(schedule: pl.DataFrame) -> dict[str, list[list]]:
 
 
 def team_season(plays: pl.DataFrame, logs: pl.DataFrame, schedule: pl.DataFrame) -> list[dict]:
+    """One record per team. A team that has not played yet has no rates, which the site shows as "Not available"."""
+    everyone = sorted(set(schedule["home_team"]) | set(schedule["away_team"]))
     offense = {r.pop("team"): r for r in tendencies(plays, "posteam").join(pace(plays), on="team", how="left").to_dicts()}
     defense = {r.pop("team"): r for r in tendencies(plays, "defteam").to_dicts()}
     allowed, scored = points_by_position(logs, "opp"), points_by_position(logs, "team")
     split, coaches = target_split(logs), head_coaches(schedule)
     regular = schedule.filter((pl.col("game_type") == "REG") & pl.col("home_score").is_not_null())
-    record: dict[str, list[int]] = {t: [0, 0, 0] for t in offense}
+    record: dict[str, list[int]] = {t: [0, 0, 0] for t in everyone}
     for home, away, hs, as_ in regular.select("home_team", "away_team", "home_score", "away_score").rows():
         for team, own, other in ((home, hs, as_), (away, as_, hs)):
             record[team][0 if own > other else 1 if own < other else 2] += 1
     return [
         {
             "team": t, "record": record[t], "head_coaches": coaches.get(t, []),
-            **{f"off_{k}": v for k, v in offense[t].items()}, **{f"def_{k}": v for k, v in defense[t].items()},
+            **{f"off_{k}": v for k, v in offense.get(t, {}).items()}, **{f"def_{k}": v for k, v in defense.get(t, {}).items()},
             "target_split": split.get(t, {}), "allowed": allowed.get(t, {}), "scored": scored.get(t, {}),
         }
-        for t in sorted(offense)
+        for t in everyone
     ]
 
 

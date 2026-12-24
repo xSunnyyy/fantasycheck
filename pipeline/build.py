@@ -239,6 +239,10 @@ def main() -> None:
 
     changed = [str(p.relative_to(DATA)) for p, content in output.items() if write_if_changed(p, content)]
     if frames:  # ratings read the files just written
+        # Last season's live files would count twice once those games are in history.
+        for path in (DATA / "players").glob("*/current.json"):
+            if path.parent.name not in current["games"]:
+                path.unlink()
         if history or not (DATA / "model.json").exists():
             from . import backtest  # refit once a season, and whenever history is rebuilt
             backtest.main()

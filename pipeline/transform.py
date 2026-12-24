@@ -33,9 +33,9 @@ def standard_points() -> pl.Expr:
     return (
         c("passing_yards") * 0.04 + c("passing_tds") * 4 - c("passing_interceptions") * 2
         + (c("rushing_yards") + c("receiving_yards")) * 0.1
-        + (c("rushing_tds") + c("receiving_tds") + c("special_teams_tds")) * 6
+        + (c("rushing_tds") + c("receiving_tds") + c("special_teams_tds") + c("fumble_recovery_tds")) * 6
         + (c("passing_2pt_conversions") + c("rushing_2pt_conversions") + c("receiving_2pt_conversions")) * 2
-        - fumbles_lost() * 2
+        - c("fumbles_lost_total") * 2  # includes returns, which nflverse's own fantasy points leave out
     )
 
 
@@ -43,12 +43,6 @@ def kicker_points() -> pl.Expr:
     """3 points to 39 yards, 4 from 40-49, 5 from 50 or more, 1 per extra point."""
     c = lambda name: pl.col(name).fill_null(0)
     return c("fg_made") * 3 + c("fg_made_40_49") + (c("fg_made_50_59") + c("fg_made_60_")) * 2 + c("pat_made")
-
-
-def fumbles_lost() -> pl.Expr:
-    return pl.sum_horizontal(
-        pl.col(n).fill_null(0) for n in ("sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost")
-    )
 
 
 def map_snap_ids(snaps: pl.DataFrame, players: pl.DataFrame) -> tuple[pl.DataFrame, list[dict]]:
@@ -91,7 +85,7 @@ def game_logs(stats: pl.DataFrame, snaps: pl.DataFrame, schedule: pl.DataFrame, 
     catches = pl.col("receptions").fill_null(0)
     stats = stats.select(
         "player_id", "game_id", "position", "team", *STATS, *KICKING, *SHARES,
-        fumbles_lost=fumbles_lost(), std=base, half=base + catches * 0.5, ppr=base + catches,
+        fumbles_lost=pl.col("fumbles_lost_total").fill_null(0), std=base, half=base + catches * 0.5, ppr=base + catches,
     )
     snaps = with_position(snaps.filter(pl.col("offense_snaps") > 0)).select(
         "player_id", "game_id", snap_team="team", snap_position="position",
@@ -140,14 +134,20 @@ def rows_by_player(frame: pl.DataFrame, columns: list[str]) -> dict[str, list[li
     return out
 
 
+def injury_report(injuries: pl.DataFrame) -> pl.DataFrame:
+    """Players with a game status or missed practice. A veteran's rest day is not an injury: 90% of them play."""
+    injury = pl.coalesce("report_primary_injury", "practice_primary_injury")
+    status = pl.when(pl.col("report_status").is_in(["Out", "Doubtful", "Questionable"])).then("report_status")
+    resting = status.is_null() & injury.str.contains(r"(?i)\brest").fill_null(False)
+    practice = pl.when(~resting).then(pl.col("practice_status").replace_strict(PRACTICE, default=None, return_dtype=pl.String))
+    return injuries.with_columns(injury=injury, status=status, practice=practice).filter(pl.col("status").is_not_null() | pl.col("practice").is_not_null())
+
+
 def injury_rows(injuries: pl.DataFrame | None) -> dict[str, list[list]]:
     """[season, week, injury, game status, practice status], skipping full participants with no status."""
     if injuries is None:
         return {}
-    practice = pl.col("practice_status").replace_strict(PRACTICE, default=None)
-    status = pl.when(pl.col("report_status").is_in(["Out", "Doubtful", "Questionable"])).then("report_status")
-    frame = injuries.select(
-        "season", player_id="gsis_id", week=pl.col("week").cast(pl.Int64),
-        injury=pl.coalesce("report_primary_injury", "practice_primary_injury"), status=status, practice=practice,
-    ).filter(pl.col("status").is_not_null() | pl.col("practice").is_not_null()).unique(["player_id", "week"], keep="last")
+    frame = injury_report(injuries).select(
+        "season", "injury", "status", "practice", player_id="gsis_id", week=pl.col("week").cast(pl.Int64),
+    ).unique(["player_id", "week"], keep="last")
     return rows_by_player(frame.sort("player_id", "week"), ["season", "week", "injury", "status", "practice"])

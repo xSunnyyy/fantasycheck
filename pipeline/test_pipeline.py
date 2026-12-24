@@ -11,7 +11,7 @@ from pipeline import backtest, build, coaches, draft, matchups, movement, news, 
 def stat_row(**values):
     names = [
         *transform.STATS, *transform.KICKING, "special_teams_tds", "passing_2pt_conversions", "rushing_2pt_conversions",
-        "receiving_2pt_conversions", "sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost",
+        "receiving_2pt_conversions", "fumbles_lost_total", "fumble_recovery_tds",
     ]
     row = {n: 0 for n in names} | {
         "player_id": "00-1", "game_id": "g1", "team": "BUF", "season": 2025, "week": 1, "position": "QB", "target_share": None, "air_yards_share": None,
@@ -31,7 +31,7 @@ NO_RED_ZONE = pl.DataFrame(schema={"player_id": pl.String, "game_id": pl.String,
 def test_scoring_formats():
     stats = pl.DataFrame([stat_row(
         passing_yards=250, passing_tds=2, passing_interceptions=1, rushing_yards=30, rushing_tds=1,
-        receptions=3, receiving_yards=20, receiving_2pt_conversions=1, sack_fumbles_lost=1,
+        receptions=3, receiving_yards=20, receiving_2pt_conversions=1, fumbles_lost_total=1,
     )])
     row = transform.game_logs(stats, NO_SNAPS, SCHEDULE, NO_RED_ZONE).to_dicts()[0]
     # 10 + 8 - 2 + 3 + 6 + 2 + 2 - 2
@@ -44,6 +44,31 @@ def test_game_with_snaps_but_no_stats_is_kept():
     logs = transform.game_logs(pl.DataFrame([stat_row()]), snaps, SCHEDULE, NO_RED_ZONE)
     row = logs.filter(pl.col("player_id") == "00-2").to_dicts()[0]
     assert (row["snaps"], row["targets"], row["ppr"], row["site"], row["result"]) == (12, 0, 0, "A", "L 20-24")
+
+
+def test_a_rest_day_is_not_an_injury():
+    missed, limited = "Did Not Participate In Practice", "Limited Participation in Practice"
+    frame = pl.DataFrame([
+        {"gsis_id": i, "season": 2026, "week": 1, "report_status": status, "report_primary_injury": None, "practice_primary_injury": why, "practice_status": practice}
+        for i, status, why, practice in [
+            ("rest", None, "Not injury related - resting player", missed), ("hurt", None, "Wrist", missed), ("away", None, "Not injury related - personal matter", limited),
+            ("doubt", "Questionable", "Not injury related - resting player", missed), ("unnamed", None, None, missed), ("fine", None, "Knee", "Full Participation in Practice"),
+        ]])
+    assert {p: row[0][3:] for p, row in transform.injury_rows(frame).items()} == {
+        "hurt": [None, "Did not practice"], "away": [None, "Limited practice"], "doubt": ["Questionable", "Did not practice"], "unnamed": [None, "Did not practice"]}
+
+
+def test_every_team_is_listed_before_it_plays():
+    schedule = pl.DataFrame({"game_id": ["g1", "g2"], "game_type": ["REG"] * 2, "week": [1, 1], "gameday": ["2027-09-09", "2027-09-12"], "home_team": ["BUF", "NYJ"], "away_team": ["MIA", "NE"],
+                             "home_score": [24, None], "away_score": [20, None], "home_coach": ["A", "C"], "away_coach": ["B", "D"]})
+    logs = pl.DataFrame({"type": ["REG"], "position": ["WR"], "team": ["BUF"], "opp": ["MIA"], "game_id": ["g1"], "std": [5.0], "half": [6.0], "ppr": [7.0], "targets": [4]})
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(teams, "tendencies", lambda plays, by: pl.DataFrame({"team": ["BUF", "MIA"], "plays": [60.0, 58.0]}))
+        patch.setattr(teams, "pace", lambda plays: pl.DataFrame({"team": ["BUF", "MIA"], "pace": [27.0, 28.0]}))
+        found = {t["team"]: t for t in teams.team_season(pl.DataFrame(), logs, schedule)}
+    assert sorted(found) == ["BUF", "MIA", "NE", "NYJ"]
+    assert found["BUF"]["record"] == [1, 0, 0] and found["NYJ"]["record"] == [0, 0, 0]
+    assert found["NYJ"]["head_coaches"] == [["C", 1, 1]] and "off_plays" not in found["NYJ"]
 
 
 def test_ids_match_by_id_only_and_misses_are_reported():

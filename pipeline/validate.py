@@ -10,7 +10,7 @@ class ValidationError(Exception):
 
 # Columns the pipeline reads, and the key that must be unique.
 RULES = {
-    "stats": (["player_id", "game_id", "season", "week", "team", "position", "passing_yards", "targets"], ["player_id", "game_id"]),
+    "stats": (["player_id", "game_id", "season", "week", "team", "position", "passing_yards", "targets", "fumbles_lost_total", "fumble_recovery_tds"], ["player_id", "game_id"]),
     "team_stats": (["team", "opponent_team", "season", "week", "def_sacks", "def_tds", "fg_made"], ["team", "season", "week"]),
     "snaps": (["pfr_player_id", "game_id", "season", "week", "team", "offense_snaps", "offense_pct"], ["pfr_player_id", "game_id"]),
     "rosters": (["gsis_id", "full_name", "team", "position", "season"], None),

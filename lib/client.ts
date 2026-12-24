@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { withOther } from "./stats";
 import { toRows, type Player, type PlayerFile, type Row, type Table } from "./types";
 
 const cache = new Map<string, Promise<unknown>>();
@@ -46,7 +47,7 @@ export async function loadPlayer(player: Player, season: number): Promise<Player
   ]);
   return {
     player,
-    seasons: Object.fromEntries(files.flatMap((f) => Object.entries(f.games).map(([y, rows]) => [y, toRows(f.columns, rows)]))),
+    seasons: Object.fromEntries(files.flatMap((f) => Object.entries(f.games).map(([y, rows]) => [y, withOther(toRows(f.columns, rows), player.position)]))),
     coverage: files.flatMap((f) => f.coverage),
     injuries: files.flatMap((f) => f.injuries),
   };

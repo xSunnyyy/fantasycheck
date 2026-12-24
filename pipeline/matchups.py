@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 
-from .transform import PRACTICE
+from .transform import injury_report
 
 STARTERS = {"QB": 1, "RB": 2, "WR": 4, "TE": 2, "K": 1}
 EASTERN = ZoneInfo("America/New_York")
@@ -65,13 +65,10 @@ def build(schedule, depth, injuries, season: int, games_of, forecasts: dict) -> 
     chart = depth_chart(depth)
     reports: dict[str, list[dict]] = {}
     if injuries is not None:
-        for r in injuries.filter((pl.col("week") == week) & (pl.col("season") == season)).sort("team", "full_name").to_dicts():
-            if r["report_status"] in ("Out", "Doubtful", "Questionable") or r["practice_status"] in PRACTICE:
-                reports.setdefault(r["team"], []).append({
-                    "id": r["gsis_id"], "name": r["full_name"], "position": r["position"],
-                    "injury": r["report_primary_injury"] or r["practice_primary_injury"],
-                    "status": r["report_status"], "practice": PRACTICE.get(r["practice_status"]),
-                })
+        for r in injury_report(injuries.filter((pl.col("week") == week) & (pl.col("season") == season))).sort("team", "full_name").to_dicts():
+            reports.setdefault(r["team"], []).append({
+                "id": r["gsis_id"], "name": r["full_name"], "position": r["position"], "injury": r["injury"], "status": r["status"], "practice": r["practice"],
+            })
 
     def players(team: str, opponent: str) -> list[dict]:
         out = []

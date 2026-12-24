@@ -23,10 +23,20 @@ const KICKING: Column[] = [
   { key: "fg_made_60_", label: "FG 60+" }, { key: "pat_made", label: "XP" }, { key: "pat_att", label: "XP att" },
 ];
 
+const OTHER: Column = { key: "other", label: "Other pts", title: "Points from anything not listed: 2-point conversions, return and trick-play scores, lost fumbles", format: "decimal" };
+
 export function statColumns(position: string): Column[] {
   if (position === "K") return KICKING;
-  if (position === "QB") return [...PASSING, ...RUSHING];
-  return position === "RB" || position === "FB" ? [...RUSHING, ...RECEIVING] : [...RECEIVING, ...RUSHING];
+  if (position === "QB") return [...PASSING, ...RUSHING, OTHER];
+  return position === "RB" || position === "FB" ? [...RUSHING, ...RECEIVING, OTHER] : [...RECEIVING, ...RUSHING, OTHER];
+}
+
+const WORTH: Record<string, number> = { passing_yards: 0.04, passing_tds: 4, passing_interceptions: -2, rushing_yards: 0.1, rushing_tds: 6, receiving_yards: 0.1, receiving_tds: 6 };
+
+/** Adds the standard points the listed stats don't explain, so every game adds up. */
+export function withOther(games: Row[], position: string): Row[] {
+  const listed = statColumns(position).filter((c) => WORTH[c.key]);
+  return games.map((g) => ({ ...g, other: Math.round((Number(g.std) - listed.reduce((n, c) => n + Number(g[c.key] ?? 0) * WORTH[c.key], 0)) * 10) / 10 + 0 }));
 }
 
 export const regular = (games: Row[]) => games.filter((g) => g.type === "REG");

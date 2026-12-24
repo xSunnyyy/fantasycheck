@@ -55,6 +55,9 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Schedules, snaps, rosters and injuries use OAK and SD for old seasons while stats use LV and LAC. `sources.fetch` normalizes them.
 - Participation is published after the season. The site shows last season's values marked Estimate. FTN charting starts in 2022 and covers the current season.
 - Depth charts changed format in 2025 (dated snapshots, no week). The trades file lacks in-season 2026 trades.
+- Points add `fumbles_lost_total` and `fumble_recovery_tds`, so 364 games since 2016 differ from nflverse's `fantasy_points` on purpose.
+- A practice missed for rest is not an injury: those players played 90% of the time. `transform.injury_report` drops it unless there is a game status.
+- `team_season` lists all 32 teams even before they play, and old `current.json` files are deleted. Both keep Week 1 working.
 - FTN and participation play IDs need casting to integers before joining play-by-play.
 - nflverse posts rosters and injuries around noon Eastern, so an 11:35 a.m. run may miss inactives.
 - nflverse schedules miss some midseason head-coach changes, mostly since 2024. Compare with Wikipedia team-season pages when updating the CSV. One-game stand-ins are left out.
