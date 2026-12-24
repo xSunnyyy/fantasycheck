@@ -52,4 +52,5 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - nflverse posts rosters and injuries around noon Eastern, so an 11:35 a.m. run may miss inactives.
 - nflverse schedules miss some midseason head-coach changes, mostly since 2024. Compare with Wikipedia team-season pages when updating the CSV. One-game stand-ins are left out.
 - Open-Meteo refuses some shared cloud addresses with HTTP 429. It works from GitHub Actions.
+- ESPN's RSS feed answers GitHub Actions with an empty HTTP 202, so it stays marked stale. Do not try to get around that. RotoWire's feed holds only five items.
 - Weekly expert rankings start in late 2020. Use them for testing and do not republish them.
