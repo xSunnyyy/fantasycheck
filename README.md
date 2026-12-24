@@ -31,6 +31,8 @@ python3 -m venv .venv
 
 - `pipeline.backtest` retests and refits the ratings in about a minute. Run it after changing an input. It also runs by itself when a new season starts.
 
+- Player props come from ESPN's public but undocumented odds data. If it stops working, Data status says so and the ratings carry on without them.
+
 A rebuild with `--history` also downloads about 1 GB, and takes a minute or two on a fast connection.
 
 ## Automatic updates

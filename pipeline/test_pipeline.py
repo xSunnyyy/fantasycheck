@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from pipeline import backtest, build, coaches, draft, matchups, movement, news, notes, ratings, sources, teams, transform, validate, weather
+from pipeline import backtest, build, coaches, draft, matchups, movement, news, notes, props, ratings, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -426,3 +426,61 @@ def test_adp_needs_name_and_position_and_team_for_namesakes():
               [("Mike Williams", "WR", "LAC"), ("Josh Allen", "QB", "BUF"), ("Hollywood Brown", "WR", "BAL"), ("Rams Defense", "DEF", "LAR")]]
     found, missed = draft.match_adp(listed, people, {"1": "LAC", "2": "NYJ", "3": "JAX", "4": "BAL"})
     assert found == {"1": 1.0, "4": 1.0, "DST-LA": 1.0} and [m["name"] for m in missed] == ["Josh Allen"]
+
+
+def offer(player, stat, opening, latest, **prices):
+    side = lambda line: {"target": {"value": line}, **{k: {"decimal": v} for k, v in prices.items()}}
+    return {"athlete": {"$ref": f"http://x/athletes/{player}?lang=en"}, "type": {"name": f"{stat} (incl. overtime)"}, "open": side(opening), "current": side(latest)}
+
+
+def test_prop_lines_pick_the_standard_line():
+    yards = "Total Receiving Yards"
+    draftkings = [offer(1, yards, 60.5, 64.5)] * 2
+    alternates = [offer(2, yards, n, n) for n in (9.5, 19.5)] + [offer(2, yards, 31.5, 29.5, over=1.9), offer(2, yards, 31.5, 29.5, under=1.9)] + [offer(2, yards, 80.5, 80.5, over=6.0, under=1.1)]
+    odd = [offer(3, yards, 5000.5, 5000.5)] * 2 + [offer(4, "Longest Reception", 20.5, 20.5)] * 2 + [{"type": {"name": "Team Total Points"}}]
+    assert props.parse(draftkings + alternates + odd) == {"1": {"rec_yds": [60.5, 64.5]}, "2": {"rec_yds": [31.5, 29.5]}}
+
+
+def test_prop_updates_keep_the_opening_line_and_survive_errors(monkeypatch):
+    games = [{"espn": "a", "gameday": "2026-12-27", "week": 16}, {"espn": "b", "gameday": "2026-12-27", "week": 16}]
+
+    def download(event, day):
+        if event == "b":
+            raise props.requests.ConnectionError
+        return [offer(1, "Total Rushing Yards", 70.5, 75.5)] * 2 + [offer(9, "Total Rushing Yards", 5.5, 5.5)] * 2
+
+    monkeypatch.setattr(props, "download", download)
+    stored = {"15": {"g1": {"rush_yds": [50.5, 51.5]}}, "16": {"g1": {"rush_yds": [68.5, 69.5]}, "g2": {"rec_yds": [40.5, 40.5]}}}
+    weeks, unmatched, error = props.update(stored, games, {"1": "g1"})
+    assert weeks == {"15": stored["15"], "16": {"g1": {"rush_yds": [68.5, 75.5]}, "g2": {"rec_yds": [40.5, 40.5]}}}
+    assert unmatched == ["9"] and error.startswith("1 of 2 games failed")
+
+
+def test_props_skip_games_that_have_kicked_off():
+    now = build.datetime(2026, 12, 27, 18, 0, tzinfo=build.timezone.utc)
+    week = [{"id": "early", "home_score": None, "kickoff": "2026-12-27T13:00:00-05:00"}, {"id": "late", "home_score": None, "kickoff": "2026-12-27T16:25:00-05:00"}, {"id": "done", "home_score": 3, "kickoff": "2026-12-28T16:25:00-05:00"}]
+    assert [g["game_id"] for g in props.upcoming([{"game_id": g["id"], "game_type": "REG"} for g in week], week, now)] == ["late"]
+
+
+def test_props_only_move_players_with_lines_and_ignore_later_seasons():
+    rng = np.random.default_rng(3)
+
+    def season(year, believe):
+        true, points = rng.normal(10, 4, 400), rng.normal(0, 1, 400)
+        points = true + rng.normal(0, 3, 400)
+        rows = [{"id": str(i), "season": year, "week": i // 40, "rank": i % 40, "lines": {"rec_yds": 10 * (t if believe else -t) + 60} if i % 40 else None,
+                 "y_std": t, "y_half": t, "y_ppr": t} for i, t in enumerate(true)]
+        return rows, {f: points for f in ratings.FORMATS}
+
+    good = {y: season(y, True) for y in (2024, 2025)}
+    result = lambda data: backtest.props_test("WR", {y: r for y, (r, _) in data.items()}, {f: {y: p[f] for y, (_, p) in data.items()} for f in ratings.FORMATS}, {})
+    first = result(good)
+    assert first["use"] and first["seasons"] == [2025, 2025]
+    p = np.array([10.0, 10.0])
+    shift = ratings.props_shift(first["fits"]["half"], p, np.array([25.0, float("nan")]))
+    assert shift[0] > 1 and shift[1] == 0
+    # A later season with misleading lines must not change how an earlier one was scored.
+    third = result(good | {2026: season(2026, False)})
+    alone = result({y: good[y] for y in (2024, 2025)})
+    assert alone["tests"] == first["tests"] and third["seasons"] == [2025, 2026]
+    assert result({2025: good[2025]}) == {"use": False}  # one season cannot be tested

@@ -9,7 +9,7 @@ from pathlib import Path
 import nflreadpy
 import polars as pl
 
-from . import coaches, draft, matchups, movement, news, ratings, sources, teams, transform, validate, weather
+from . import coaches, draft, matchups, movement, news, props, ratings, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -200,6 +200,12 @@ def main() -> None:
             frames["schedules"].filter(pl.col("week") == week).to_dicts(), previous, datetime.now(timezone.utc)
         )
         output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
+        lines, unknown, props_error = props.update(
+            read_json(DATA / "props" / f"{season}.json", {}),
+            props.upcoming(frames["schedules"].to_dicts(), output[DATA / "week.json"]["games"], datetime.now(timezone.utc)), props.espn_ids(frames["players"]),
+        )
+        output[DATA / "props" / f"{season}.json"], output[DATA / "unmatched" / "props.json"] = lines, unknown
+        props_state = {"id": "props", "label": "Player props from DraftKings, through ESPN", "state": "unavailable" if props_error else "ok", "error": props_error}
         tagger = news.Tagger(frames["players"], frames["rosters"], season, {p["id"] for p in players})
         headlines, unmatched_names = news.build(read_json(DATA / "news.json", {}), tagger, datetime.now(timezone.utc))
         output[DATA / "news.json"], output[DATA / "unmatched" / "news.json"] = headlines, unmatched_names
@@ -228,7 +234,7 @@ def main() -> None:
         old = [s for s in previous_status["sources"] if s["id"] == "news"]
         statuses |= {s["id"]: s | {"state": "stale", "error": "waiting for the other sources"} for s in old}
     output[DATA / "status.json"] = {
-        "season": season, "sources": list(statuses.values()), "probes": [weather_state],
+        "season": season, "sources": list(statuses.values()), "probes": [weather_state, *([props_state] if frames else [])],
     }
 
     changed = [str(p.relative_to(DATA)) for p, content in output.items() if write_if_changed(p, content)]
@@ -237,7 +243,7 @@ def main() -> None:
             from . import backtest  # refit once a season, and whenever history is rebuilt
             backtest.main()
         model = read_json(DATA / "model.json", {})
-        rated = {"ratings.json": ratings.build(DATA, model, frames, output[DATA / "week.json"], read_json(DATA / "ratings.json", {}))}
+        rated = {"ratings.json": ratings.build(DATA, model, frames, output[DATA / "week.json"], read_json(DATA / "ratings.json", {}), lines.get(str(week)))}
         if frames["schedules"]["home_score"].null_count() == 0:
             rated["draft.json"] = draft.next_board(DATA, model, frames, season)
         changed += [name for name, content in rated.items() if write_if_changed(DATA / name, content)]

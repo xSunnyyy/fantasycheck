@@ -45,7 +45,7 @@ function Weekly() {
         {position !== "QB" && position !== "K" && position !== "DST" && <ScoringToggle />}
       </div>
       <p className="max-w-[80ch] text-sm text-muted">
-        Every number is an Estimate from past games, betting lines and official reports. The range covers the middle 6 in 10 results from past seasons.
+        Every number is an Estimate from past games, betting lines, player props and official reports. The range covers the middle 6 in 10 results from past seasons.
         Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position. <Link className="link" href="/status#tests">How it tested</Link>
       </p>
       {rows.length === 0 ? <p>No games left to rate this season.</p> : (

@@ -152,7 +152,7 @@ export default function StatusPage() {
         <Tests caption="Weekly rating tests" models={model.weekly} digits={2} />
         <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
           <li>
-            <strong>Expert consensus still orders players better than this model:</strong>{" "}
+            <strong>Before player props, expert consensus orders players better than this model:</strong>{" "}
             {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => `${q} ${m.expert!.expert.toFixed(3)} against ${m.expert!.model.toFixed(3)}`).join(", ")}{" "}
             (PPR, same players, {Math.max(...Object.values(model.weekly).map((m) => m.expert?.weeks ?? 0))} weeks). Those rankings can’t be republished here, so the site uses its own.
           </li>
@@ -162,6 +162,22 @@ export default function StatusPage() {
           {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => <li key={q}><strong>{q}</strong> keeps {words(m.groups)}. Tested and left out: {words(m.dropped)}.</li>)}
           <li><strong>K and DST</strong> use a simple method: their own average pulled toward the league’s, plus betting lines, a roof for kickers, and what the opponent usually gives up to defenses.</li>
           <li>Weights were last fitted through week {model.trained_through[1]} of {model.trained_through[0]}. They are refitted when a new season starts.</li>
+        </ul>
+        <h3 className="font-bold">Player props</h3>
+        <p className="max-w-[75ch]">
+          The weekly rating is then moved toward the player’s over/under lines, but only where that beat the model above on both measures. Kickers and defenses don’t use them.
+        </p>
+        <Tests caption="Player prop tests" digits={2} models={Object.fromEntries(Object.entries(model.weekly).flatMap(([q, m]) => m.props?.tests
+          ? [[q, { ...m, tests: m.props.tests, seasons: m.props.seasons!, used: m.props.use ? "With player props" : "Without" }]] : []))} />
+        <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
+          <li>
+            <strong>Against expert rankings with props included:</strong>{" "}
+            {Object.entries(model.weekly).filter(([, m]) => m.props?.use && m.props.expert).map(([q, m]) => `${q} ${m.props!.expert!.with.toFixed(3)} against ${m.props!.expert!.expert.toFixed(3)}, up from ${m.props!.expert!.without.toFixed(3)}`).join("; ")}{" "}
+            (PPR order, {Math.max(...Object.values(model.weekly).map((m) => m.props?.expert?.weeks ?? 0))} weeks).
+          </li>
+          <li>This rests on fewer seasons than the main tests. Lines are stored from 2024, and none are available for weeks 14 to 18 of 2025.</li>
+          <li>Tests use each player’s opening line, so nothing from the game can leak in. Live ratings use the latest line, and a player without one keeps the model’s number.</li>
+          <li>Lines come from DraftKings through ESPN’s public but undocumented odds data. If it stops working, the ratings fall back to the model alone.</li>
         </ul>
         <h3 className="font-bold">Draft board, once ADP exists</h3>
         <Tests caption="Draft board tests with ADP" models={model.draft} digits={1} />

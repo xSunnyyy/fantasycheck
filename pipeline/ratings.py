@@ -260,6 +260,34 @@ def ranges(points: np.ndarray, errors: np.ndarray) -> dict:
     }
 
 
+# Player props. Fantasy points for the lines a book posts; touchdowns are not covered for RB, WR and TE.
+LINE_POINTS = {"pass_yds": 0.04, "pass_td": 4, "rush_yds": 0.1, "rec_yds": 0.1}
+CATCH_POINTS = {"std": 0.0, "half": 0.5, "ppr": 1.0}
+MAIN_LINE = {"QB": "pass_yds", "RB": "rush_yds", "WR": "rec_yds", "TE": "rec_yds"}
+LINE_NAMES = {"pass_yds": "passing yards", "pass_td": "passing touchdowns", "rush_yds": "rushing yards", "rec_yds": "receiving yards", "rec": "catches"}
+
+
+def line_points(lines: dict | None, position: str, scoring: str) -> float:
+    """Points implied by a player's lines, or NaN without the main one."""
+    if not lines or MAIN_LINE[position] not in lines:
+        return float("nan")
+    return sum(v * LINE_POINTS.get(k, CATCH_POINTS[scoring]) for k, v in lines.items())
+
+
+def fit_props(points: np.ndarray, implied: np.ndarray, actual: np.ndarray) -> dict:
+    """How far lines usually sit from the model, and how much of any extra gap to believe."""
+    known = ~np.isnan(implied)
+    points, implied, actual = points[known], implied[known], actual[known]
+    slope, usual = np.polyfit(points, implied, 1)
+    gap = implied - (slope * points + usual)
+    return {"slope": float(slope), "usual": float(usual), "weight": float(((actual - points) * gap).sum() / (gap ** 2).sum())}
+
+
+def props_shift(fitted: dict, points, implied):
+    """Points to add to the model. Zero for a player without lines."""
+    return np.nan_to_num(fitted["weight"] * (implied - (fitted["slope"] * points + fitted["usual"])))
+
+
 def low_high(spread: dict, points: float) -> tuple[float, float]:
     low, high = (points + float(np.interp(points, spread["at"], spread[k])) for k in ("low", "high"))
     return max(0.0, min(low, points)), max(high, points)
@@ -379,7 +407,7 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
     return out[:5]
 
 
-def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict) -> dict:
+def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict, props: dict | None = None) -> dict:
     """This week's ratings, from published files plus today's roster, depth chart and injury report."""
     season, week = week_file["season"], week_file["week"]
     key = (season, week)
@@ -398,6 +426,8 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     first = {(p, t) for t, rows in chart.items() for q, rank, p, _ in rows if rank <= matchups.STARTERS.get(q, 0)}
     rows = []
 
+    lines = {p: {k: v[1] for k, v in stats.items()} for p, stats in (props or {}).items()}
+
     def add(position, player_id, name, team, f, points, spreads, why):
         lows, highs = zip(*(low_high(s, v) for s, v in zip(spreads, points)))
         r1 = lambda values: [round(float(v), 1) for v in values]
@@ -405,6 +435,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             "id": player_id, "name": name, "position": position, "team": team, "opp": panel.lines[*key, team]["opp"],
             "home": panel.lines[*key, team]["home"], "status": "Out" if player_id in out else f"Plays if {panel.players[backups[player_id]]['name']} sits" if player_id in backups else report.get(player_id),
             "points": r1(points), "low": r1(lows), "high": r1(highs), "games": f["games_before"], "reasons": why,
+            **({"lines": lines[player_id]} if player_id in lines else {}),
         })
 
     for player_id, spot in roster.items():
@@ -420,6 +451,12 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
         m = model["weekly"][position]
         points = [f[f"{m['use']}_{s}"] if m["use"] != "model" else float(predict(m["fits"][s], [f])[0]) for s in FORMATS]
         why = reasons(m["fits"]["half"], f, panel.lines[*key, team], team, position, m["groups"]) if m["use"] == "model" else [[0, "An average is used because the model did not beat it"]]
+        if m["use"] == "model" and m.get("props", {}).get("use") and player_id in lines:
+            shift = [float(props_shift(m["props"]["fits"][s], p, line_points(lines[player_id], position, s))) for s, p in zip(FORMATS, points)]
+            points = [p + v for p, v in zip(points, shift)]
+            if abs(shift[1]) >= 0.2:
+                listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
+                why = sorted([*why, [round(shift[1], 1), f"DraftKings lines: {listed}"]], key=lambda r: -abs(r[0]))
         add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why)
 
     defenses = defense_points(frames["team_stats"])

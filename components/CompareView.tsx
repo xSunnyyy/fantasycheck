@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, loadPlayer, useFormat, useLoad, usePlayers } from "@/lib/client";
-import { useRatings, type Rating } from "@/lib/ratings";
+import { propLines, useRatings, type Rating } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { ROSTER_STATUS } from "@/lib/teams";
 import type { Index, Player } from "@/lib/types";
@@ -76,6 +76,7 @@ export default function CompareView({ index }: { index: Index }) {
     ["Game", (_, i) => (week[i] ? `${week[i].home < 0 ? "at" : "vs"} ${week[i].opp}` : unavailable)],
     [`Projected ${FORMATS[format]} points`, (r) => (r ? <>{r.points[f] === projected && high}{r.points[f].toFixed(1)}</> : unavailable)],
     ["Low to high", (r) => (r ? `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}` : unavailable)],
+    ["DraftKings lines", (r) => <span className="inline-block max-w-44 whitespace-normal">{propLines(r) ?? unavailable}</span>],
     ["Status", (_, i) => {
       const { status } = players[i];
       return week[i] ? week[i].status ?? "No injury report" : (status && status !== "ACT" && ROSTER_STATUS[status]) || "Not rated this week";
@@ -111,7 +112,7 @@ export default function CompareView({ index }: { index: Index }) {
                 {rated.map((r, i) => <td key={players[i].id} className={td}>{show(r, i)}</td>)}
               </tr>
             )))}
-            <p className="text-sm text-muted">Based on past games, betting lines and official reports. The range covers the middle 6 in 10 past results. <Link className="link" href="/status#tests">How it tested</Link></p>
+            <p className="text-sm text-muted">Based on past games, betting lines, player props and official reports. The range covers the middle 6 in 10 past results. <Link className="link" href="/status#tests">How it tested</Link></p>
           </section>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h2>{season} regular season</h2>

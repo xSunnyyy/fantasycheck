@@ -99,6 +99,40 @@ def inside(points, errors) -> float:
     return round(float(np.mean(hits)), 2)
 
 
+def props_test(position: str, rows: dict[int, list], points: dict[str, dict], expert: dict) -> dict:
+    """Does nudging the model toward player prop lines help a season it was not fitted on? Only weeks with lines count."""
+    judged, kept, lined = JUDGED[position], {}, []
+    for s, listed in rows.items():
+        weeks = {r["week"] for r in listed if r.get("lines")}
+        if weeks:
+            kept[s] = np.array([r["week"] in weeks for r in listed])
+            lined.append(s)
+    data = {f: {s: (points[f][s][kept[s]], np.array([ratings.line_points(r.get("lines"), position, f) for r in rows[s]])[kept[s]], np.array([r[f"y_{f}"] for r in rows[s]])[kept[s]]) for s in lined} for f in FORMATS}
+    fitted = lambda f, seasons: ratings.fit_props(*(np.concatenate(c) for c in zip(*(data[f][s] for s in seasons))))
+    tests, versus = defaultdict(list), []
+    for s in lined[1:]:
+        here = [r for r, k in zip(rows[s], kept[s]) if k]
+        moved = {}
+        for f in ("half", "ppr"):
+            p, implied, _ = data[f][s]
+            moved[f] = p + ratings.props_shift(fitted(f, [t for t in lined if t < s]), p, implied)
+        tests["without"].append(score(here, data["half"][s][0], judged))
+        tests["with"].append(score(here, moved["half"], judged))
+        for w in sorted({r["week"] for r in here}):
+            both = [(a, b, -expert[s, w, r["id"]], r["y_ppr"]) for a, b, r in zip(data["ppr"][s][0], moved["ppr"], here) if r["week"] == w and r["rank"] < judged and (s, w, r["id"]) in expert]
+            if len(both) >= judged * 0.6:
+                a, b, c, y = np.array(both).T
+                versus.append((order(a, y), order(b, y), order(c, y)))
+    if not tests:
+        return {"use": False}
+    miss, rank = {k: np.mean([t[0] for t in v]) for k, v in tests.items()}, {k: np.mean([t[1] for t in v]) for k, v in tests.items()}
+    return {
+        "use": bool(miss["with"] < miss["without"] and rank["with"] > rank["without"]), "seasons": [lined[1], lined[-1]], "fits": {f: fitted(f, lined) for f in FORMATS},
+        "tests": [{"name": name, "miss": round(float(miss[k]), 2), "order": round(float(rank[k]), 3)} for k, name in (("with", "With player props"), ("without", "Without"))],
+        "expert": dict(zip(("without", "with", "expert"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
+    }
+
+
 def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> dict:
     by = defaultdict(list)
     for r in rows:
@@ -125,12 +159,13 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
                 versus.append((order(a, y), order(b, y), order(c, y)))
     use, table = verdict(tests, BASELINES)
     groups = pick(season + 1)
+    props = props_test(position, {s: by[s] for s in tested}, {f: dict(zip(tested, points[f])) for f in FORMATS}, expert)
     flat = {s: (np.concatenate(points[s]), np.concatenate(errors[s])) for s in FORMATS}
     if use != "model":  # the range has to describe the numbers actually shown
         pool = [r for s in tested for r in by[s]]
         flat = {s: ((b := np.array([r[f"{use}_{s}"] for r in pool])), np.array([r[f"y_{s}"] for r in pool]) - b) for s in FORMATS}
     return {
-        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged,
+        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged, "props": props,
         "seasons": [tested[0], tested[-1]], "inside": inside(*flat["half"]),
         "expert": dict(zip(("model", "expert", "season_avg"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
         "fits": {s: ratings.fit(rows, ratings.columns(groups, s), f"y_{s}") for s in FORMATS},
@@ -307,6 +342,7 @@ def main() -> None:
             key = (g["season"], g["week"], g[f"{side}_team"])
             sky[key] = (g["temp"], g["wind"]) if g["temp"] is not None else tuple(known.get(g["game_id"]) or (None, None))
             starter[key] = g[f"{side}_qb_id"]
+    lines = {(int(path.stem), int(w), p): {k: v[0] for k, v in stats.items()} for path in (build.DATA / "props").glob("*.json") for w, players in build.read_json(path, {}).items() for p, stats in players.items()}
     pools = defaultdict(list)
     for p, d in panel.players.items():
         position = ratings.position_group(d["position"])
@@ -321,7 +357,7 @@ def main() -> None:
     for (position, key), pool in sorted(pools.items()):
         for rank, (_, p, g) in enumerate(sorted(pool, key=lambda r: (-r[0], r[1]))[:POOL[position]]):
             f = panel.features(p, key, g["team"], starter[*key, g["team"]], None, sky[*key, g["team"]])
-            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank} | {f"y_{s}": g[s] for s in FORMATS})
+            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank, "lines": lines.get((*key, p))} | {f"y_{s}": g[s] for s in FORMATS})
 
     # Kickers and defenses.
     results: dict[str, dict] = {"K": defaultdict(list), "DST": defaultdict(list)}
@@ -381,7 +417,7 @@ def main() -> None:
     build.write_if_changed(build.DATA / "draft.json", draft.board(model, now, extra, season, missed[season]))
     for kind in ("weekly", "draft", "draft_early"):
         for q, m in model[kind].items():
-            print(kind, q, "uses", m["use"], m.get("groups"), m["tests"], m.get("expert"), m.get("adp_order"), m.get("inside"), Counter(m.get("dropped", [])).total(), "dropped")
+            print(kind, q, "uses", m["use"], m.get("groups"), m["tests"], m.get("expert"), m.get("adp_order"), m.get("inside"), m.get("props"), Counter(m.get("dropped", [])).total(), "dropped")
 
 
 if __name__ == "__main__":

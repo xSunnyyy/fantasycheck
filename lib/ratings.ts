@@ -4,6 +4,7 @@ import type { Points } from "./types";
 export type Rating = {
   id: string; name: string; position: string; team: string; opp: string; home: number; status: string | null;
   points: Points; low: Points; high: Points; games: number; reasons: [number, string][];
+  lines?: Partial<Record<keyof typeof LINES, number>>;
 };
 export type Ratings = { season: number; week: number; rows: Rating[]; before: { season?: number; week?: number; points?: Record<string, Points> } };
 export type DraftPlayer = {
@@ -11,13 +12,22 @@ export type DraftPlayer = {
   adp: Record<"std" | "half" | "ppr" | "superflex", number | null>; why: string;
 };
 export type Draft = { season: number; model: "draft" | "draft_early"; uses: Record<string, string>; rows: DraftPlayer[]; unmatched: { name: string }[] };
+export type Props = {
+  use: boolean; seasons?: [number, number]; tests?: Test[]; expert?: { without: number; with: number; expert: number; weeks: number } | null;
+};
 export type Test = { name: string; miss: number; order: number | null };
 export type PositionModel = {
   used: string; groups?: string[]; dropped?: string[]; tests: Test[]; seasons: [number, number]; inside?: number; judged?: number;
-  expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number;
+  expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number; props?: Props;
 };
 export type Model = { trained_through: [number, number] } & Record<"weekly" | "draft" | "draft_early", Record<string, PositionModel>>;
 
+const LINES = { pass_yds: "passing yards", pass_td: "passing touchdowns", rush_yds: "rushing yards", rec_yds: "receiving yards", rec: "catches" };
+/** The over/under lines on a player, or null when none are posted. */
+export const propLines = (r: Rating | undefined) => {
+  const listed = (Object.keys(LINES) as (keyof typeof LINES)[]).filter((k) => r?.lines?.[k] !== undefined);
+  return listed.length ? listed.map((k) => `${r!.lines![k]} ${LINES[k]}`).join(", ") : null;
+};
 export const SMALL_SAMPLE = 6;
 /** Changes smaller than this are noise. */
 export const change = (r: Rating, before: Ratings["before"], f: number) => {
