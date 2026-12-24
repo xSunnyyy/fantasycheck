@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <>
       <Suspense fallback={<p>Loading…</p>}><CompareView index={getIndex()} /></Suspense>
-      <Updated ids={["stats", "snaps", "rosters"]} />
+      <Updated ids={["stats", "snaps", "rosters", "schedules", "injuries", "depth"]} />
     </>
   );
 }
