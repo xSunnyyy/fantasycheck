@@ -374,6 +374,24 @@ def test_projection_inputs_never_see_the_future():
     assert panel(later).features("a", (2025, 9), "BUF", "q1", set())["season_avg_std"] > 13.5  # those games do count afterwards
 
 
+def test_the_next_man_up_takes_the_job_and_most_of_the_work():
+    shares = {"star": 0.6, "backup": 0.25, "third": 0.15}
+    chart = ["star", "backup", "third", "rookie"]
+    assert ratings.step_ins(shares, chart, {"star"}, 1) == {"star": "backup"}
+    assert ratings.step_ins(shares, chart, {"star", "backup"}, 1) == {"star": "third"}
+    assert ratings.step_ins(shares, chart, {"backup"}, 1) == {}  # the starter keeps his job
+    assert ratings.step_ins({}, chart, {"star"}, 1) == {"star": "backup"}  # nothing played yet: depth chart
+    assert ratings.step_ins(shares, chart, set(chart), 1) == {}
+    assert ratings.step_ins({"a": 0.4, "b": 0.3, "c": 0.2, "d": 0.1}, ["a", "b", "c", "d"], {"b"}, 3) == {"b": "d"}
+
+    def both(a, b):
+        p = panel()
+        p.work[2025, 6, "BUF"]["WR"] = {"a": a, "b": b}
+        p.work[2025, 5, "BUF"]["WR"] = p.work[2025, 4, "BUF"]["WR"] = p.work[2025, 3, "BUF"]["WR"] = {"a": a, "b": b}
+        return p.features("a", (2025, 7), "BUF", "q1", {"b"})
+    assert both(5, 5)["freed_work"] == pytest.approx(0.5) and both(5, 5)["teammates_out"] == pytest.approx(0.5)
+
+
 def test_projections_learn_and_ranges_contain():
     rows = [{"x": float(i), "noise": float(i * 7 % 5), "y": 3.0 * i + 1} for i in range(200)]
     model = ratings.fit(rows, ["x", "noise"], "y")

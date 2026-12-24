@@ -35,7 +35,7 @@ GROUPS = {
     "home": ["home"],
     "weather": ["wind", "cold"],
     "own_injury": ["questionable", "missed_practice"],
-    "teammates_out": ["teammates_out", "starting_qb_change"],
+    "teammates_out": ["teammates_out", "freed_work", "starting_qb_change"],
     "age": ["age_over"],
     "team_change": ["new_team"],
     "coaching_change": ["new_coach"],
@@ -153,14 +153,14 @@ class Panel:
         weights = np.array([0.5 ** (i / 10) * (OFFSEASON if k[0] < key[0] else 1) for i, (k, _) in enumerate(rows)])
         return (weights @ np.array([v for _, v in rows]) / weights.sum() - recent / min(n, 512)) * weights.sum() / (weights.sum() + 4)
 
-    def out_share(self, player: str, position: str, team: str, key: tuple, out: set) -> float:
-        """Share of the position's recent work that belonged to teammates who are now out."""
-        shares = []
-        for week in range(key[1] - 1, max(0, key[1] - 5), -1):
-            work = self.work.get((key[0], week, team), {}).get(position)
-            if work and (total := sum(work.values())):
-                shares.append(sum(v for p, v in work.items() if p in out and p != player) / total)
-        return float(np.mean(shares)) if shares else 0.0
+    def recent_shares(self, team: str, position: str, key: tuple) -> dict[str, float]:
+        """Each player's average share of the position's carries and targets over the team's last four weeks."""
+        weeks = [work for week in range(key[1] - 1, max(0, key[1] - 5), -1) if (work := self.work.get((key[0], week, team), {}).get(position)) and sum(work.values())]
+        shares: dict = defaultdict(float)
+        for work in weeks:
+            for p, v in work.items():
+                shares[p] += v / sum(work.values()) / len(weeks)
+        return dict(shares)
 
     def features(self, player: str, key: tuple, team: str, starter: str | None, out: set | None = None,
                  weather: tuple = (None, None)) -> dict:
@@ -216,7 +216,11 @@ class Panel:
         status, practice = d["injuries"].get(key, (None, None))
         f["questionable"] = float(status == "Questionable")
         f["missed_practice"] = float(practice == "Did not practice")
-        f["teammates_out"] = self.out_share(player, position, team, key, out)
+        shares = self.recent_shares(team, position, key)
+        f["teammates_out"] = float(sum(v for p, v in shares.items() if p in out and p != player))
+        # His part of that work, if everyone left keeps his usual slice. The next man up gets the most.
+        left = sum(v for p, v in shares.items() if p not in out or p == player)
+        f["freed_work"] = f["teammates_out"] * shares.get(player, 0.0) / left if left and position != "QB" else 0.0
         recent_starters = [q for k, q in self.starters[team] if k < key and k[0] == key[0]][-4:]
         f["starting_qb_change"] = float(position != "QB" and bool(recent_starters) and starter is not None and starter not in recent_starters)
         born = d["birth_date"]
@@ -271,7 +275,7 @@ def ranges(points: np.ndarray, errors: np.ndarray) -> dict:
 
 
 # Chance of a rushing or receiving touchdown.
-TD_INPUTS = ["td_games", "td_chances", "implied_points", "opportunity", "snap_share", "touchdown_rate"]
+TD_INPUTS = ["td_games", "td_chances", "implied_points", "opportunity", "snap_share", "touchdown_rate", "freed_work"]
 
 
 def fit_chance(rows: list[dict]) -> dict:
@@ -407,7 +411,18 @@ def load_panel(data: Path, schedule: list[dict]) -> Panel:
     return Panel(players, schedule, table("coaches", data), man)
 
 
-def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: list[str]) -> list[list]:
+REGULARS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1}  # jobs a team fills at each position
+
+
+def step_ins(shares: dict[str, float], chart: list[str], out: set, jobs: int) -> dict[str, str]:
+    """Regular who is out -> teammate who takes his job. The most-used healthy player is next, then the depth chart. `chart` is in order."""
+    ranked = sorted({*shares, *chart}, key=lambda p: (-shares.get(p, 0.0), chart.index(p) if p in chart else 99))
+    regulars = ranked[:jobs]
+    healthy = [p for p in ranked if p not in out and p in chart]
+    return dict(zip([p for p in regulars if p in out], [p for p in healthy[:jobs] if p not in regulars]))
+
+
+def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: list[str], gone: list[str] = []) -> list[list]:
     """[points added or removed, plain-English reason] against a typical player, largest first. Half PPR."""
     effect = {n: s * (f[n] - c) for n, s, c in zip(model["names"], model["slope"], model["center"])}
     touch = {"QB": "passes and runs", "RB": "carries and targets"}.get(position, "targets")
@@ -423,7 +438,7 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
         "home": {1.0: "At home", -1.0: "On the road"}.get(f["home"], "Neutral site"),
         "weather": "Wind or cold at kickoff" if f["wind"] or f["cold"] else "No strong wind or cold expected",
         "own_injury": "Listed as questionable" if f["questionable"] else "Missed practice" if f["missed_practice"] else "Not questionable or missing practice",
-        "teammates_out": " and ".join([f"{f['teammates_out']:.0%} of the team's recent {position} work is out"] * (f["teammates_out"] >= 0.01) + ["the starting quarterback is new"] * (f["starting_qb_change"] > 0))
+        "teammates_out": " and ".join([f"{f['teammates_out']:.0%} of the team's recent {position} work is out{' (' + ', '.join(gone) + ')' if gone else ''}"] * (f["teammates_out"] >= 0.01) + ["the starting quarterback is new"] * (f["starting_qb_change"] > 0))
         or f"No regular {position} teammates are out",
         "team_change": "New to this team" if f["new_team"] else "Settled with this team",
         "coaching_change": "New head coach or coordinator" if f["new_coach"] else "Same coaches, or long enough to settle",
@@ -458,6 +473,23 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     first = {(p, t) for t, rows in chart.items() for q, rank, p, _ in rows if rank <= matchups.STARTERS.get(q, 0)}
     rows = []
 
+    # Who takes over for each regular who is out, or might be.
+    absent: list[dict] = []
+    unsure = {p for p, state in report.items() if state in ("Questionable", "Did not practice")} - out
+    for t in sky:
+        for q in POSITIONS:
+            shares = panel.recent_shares(t, q, key)
+            here = {p: v for p, v in shares.items() if roster.get(p, {}).get("team") == t}
+            listed = [r[2] for r in chart.get(t, []) if position_group(r[0]) == q and r[2] in panel.players]
+            if q == "QB":
+                here = {}  # the depth chart is the better guide to the next quarterback
+            for missing in [None, *(p for p in unsure if p in here or p in listed)]:
+                gone = out if missing is None else out | {missing}
+                for p, backup in step_ins(here, listed, gone, REGULARS[q]).items():
+                    if missing in (None, p):
+                        absent.append({"id": p, "name": panel.players[p]["name"], "position": q, "team": t, "status": "Out" if p in out else report[p], "backup": backup, "backup_name": panel.players[backup]["name"]})
+    backing = {a["backup"] for a in absent}
+
     lines = {p: {k: v[1] for k, v in stats.items()} for p, stats in (props or {}).items()}
 
     def add(position, player_id, name, team, f, points, spreads, why, td=None):
@@ -470,6 +502,14 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             **({"lines": lines[player_id]} if player_id in lines else {}), **({} if td is None else {"td": round(td, 2)}),
         })
 
+    def project(player_id, position, team, out, use_lines=True):
+        """Inputs, model points and the points added by prop lines, if exactly these players are out."""
+        f = panel.features(player_id, key, team, starters.get(team), out, sky[team])
+        m = model["weekly"][position]
+        points = [f[f"{m['use']}_{s}"] if m["use"] != "model" else float(predict(m["fits"][s], [f])[0]) for s in FORMATS]
+        nudged = use_lines and m["use"] == "model" and m.get("props", {}).get("use") and player_id in lines
+        return f, points, [float(props_shift(m["props"]["fits"][s], p, line_points(lines[player_id], position, s))) if nudged else 0.0 for s, p in zip(FORMATS, points)]
+
     for player_id, spot in roster.items():
         d, team = panel.players.get(player_id), spot["team"]
         position = d and position_group(d["position"])
@@ -477,18 +517,16 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             continue
         past = panel.before(player_id, key)
         lately = bool(past) and past[-1]["season"] == season and past[-1]["week"] >= week - 4
-        if not (lately or (player_id, team) in first or player_id in backups) or (position == "QB" and player_id != starters.get(team) and player_id not in backups):
+        if not (lately or (player_id, team) in first or player_id in backups or player_id in backing) or (position == "QB" and player_id != starters.get(team) and player_id not in backups):
             continue
-        f = panel.features(player_id, key, team, starters.get(team), out, sky[team])
+        f, points, shift = project(player_id, position, team, out)
         m = model["weekly"][position]
-        points = [f[f"{m['use']}_{s}"] if m["use"] != "model" else float(predict(m["fits"][s], [f])[0]) for s in FORMATS]
-        why = reasons(m["fits"]["half"], f, panel.lines[*key, team], team, position, m["groups"]) if m["use"] == "model" else [[0, "An average is used because the model did not beat it"]]
-        if m["use"] == "model" and m.get("props", {}).get("use") and player_id in lines:
-            shift = [float(props_shift(m["props"]["fits"][s], p, line_points(lines[player_id], position, s))) for s, p in zip(FORMATS, points)]
-            points = [p + v for p, v in zip(points, shift)]
-            if abs(shift[1]) >= 0.2:
-                listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
-                why = sorted([*why, [round(shift[1], 1), f"DraftKings lines: {listed}"]], key=lambda r: -abs(r[0]))
+        gone = [panel.players[p]["name"] for p, v in sorted(panel.recent_shares(team, position, key).items(), key=lambda i: -i[1]) if v >= 0.05 and p in out and p != player_id]
+        why = reasons(m["fits"]["half"], f, panel.lines[*key, team], team, position, m["groups"], gone) if m["use"] == "model" else [[0, "An average is used because the model did not beat it"]]
+        points = [p + v for p, v in zip(points, shift)]
+        if abs(shift[1]) >= 0.2:
+            listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
+            why = sorted([*why, [round(shift[1], 1), f"DraftKings lines: {listed}"]], key=lambda r: -abs(r[0]))
         t = m["touchdowns"]
         add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why, float(chance(t["fit"], [f])[0]) if t["use"] == "model" else f[t["use"]])
 
@@ -516,9 +554,16 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     kept = []
     for position in [*POSITIONS, "K", "DST"]:
         group = sorted((r for r in rows if r["position"] == position), key=lambda r: (-r["points"][1], r["id"]))
-        kept += group if position == "QB" else group[:POOL.get(position, 32)]
+        kept += [r for i, r in enumerate(group) if position == "QB" or i < POOL.get(position, 32) or r["id"] in backing]
+    # The backup's points with the regular out, and without him out. His prop lines already expect the bigger role, so the second leaves them out.
+    for a in absent:
+        for name, gone, use_lines in (("points", out | {a["id"]}, True), ("before", out - {a["id"]}, False)):
+            _, points, shift = project(a["backup"], a["position"], a["team"], gone, use_lines)
+            a[name] = None if name == "before" and a["position"] == "QB" else [round(p + v, 1) for p, v in zip(points, shift)]
+    # A better player taking the job back is not a backup stepping in.
+    absent = [a for a in absent if a["before"] is None or a["before"][1] < project(a["id"], a["position"], a["team"], out - {a["id"]}, False)[1][1]]
     same = (previous.get("season"), previous.get("week")) == key
     before = previous.get("before", {}) if same else {
         "season": previous["season"], "week": previous["week"], "points": {r["id"]: r["points"] for r in previous["rows"] if r["status"] != "Out"},
     } if previous.get("rows") else {}
-    return {"season": season, "week": week, "rows": kept, "before": before}
+    return {"season": season, "week": week, "rows": kept, "absent": absent, "before": before}

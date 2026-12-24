@@ -19,6 +19,8 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Daily runs only apply `model.json` to write `ratings.json`. The backtest reruns when history is rebuilt (each new season), or by hand after changing an input. Once every game is played, daily runs build next season's board.
 - `props.py` reads DraftKings player lines through ESPN's keyless odds endpoint into `props/{season}.json` as `[opening, latest]`. The backtest uses opening lines and live ratings the latest. `props_test` keeps props only where they beat the model on both measures. A failed read never blocks a run.
 - Each rated QB, RB, WR and TE has `td`, the chance of a rushing or receiving touchdown: a logistic model in `ratings.py`, tested by `touchdown_test`. It is display-only and never changes the points.
+- `absent` in `ratings.json` lists regulars who are out or may be (`status`), who takes the job (`step_ins`) and his points with and without them. My Team turns it into who to start instead. This must keep working for every team and position the site rates. Only official status triggers it, never headlines or notes.
+- `freed_work` gives players the share of an absent teammate's work that matches their own. It fixed next-man-up RBs being projected 2.6 points too low. The TE test rejected it.
 - `ratings.json` keeps last week's projections in `before` for the change column.
 - My Team is saved in the browser under `my-team`, never on a server. Its rules (lineup, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.

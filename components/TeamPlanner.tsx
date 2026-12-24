@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FORMAT_INDEX, getJson, useFormat, useLoad, usePlayers } from "@/lib/client";
 import { useNotes } from "@/lib/news";
 import { useRatings, type Rating } from "@/lib/ratings";
-import { bestLineup, byeWeeks, CLOSE, EMPTY, parseTeam, SLOTS, strengths, type Entry, type Saved, type Slot } from "@/lib/team";
+import { bestLineup, byeWeeks, CLOSE, EMPTY, parseTeam, SLOTS, strengths, swapIn, type Entry, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
 import type { Week } from "@/lib/types";
 import { Loading, ScoringToggle, Select } from "./Controls";
@@ -13,7 +13,8 @@ import PlayerSearch from "./PlayerSearch";
 import Team from "./Team";
 
 const KEY = "my-team";
-type Member = Entry & { team: string | null; note: string; rating?: Rating };
+type Member = Entry & { team: string | null; note: string; rating?: Rating; started: boolean };
+const UNSURE = ["Questionable", "Did not practice"];
 
 /** The team lives only in this browser. */
 function useSaved(): [Saved, (t: Saved) => boolean, boolean] {
@@ -65,7 +66,7 @@ export default function TeamPlanner() {
 
   const change = (t: Saved, done: string) => setMessage(save(t) ? done : "Your browser refused to save the team. Export it to keep it.");
   const f = FORMAT_INDEX[format];
-  const { rows } = ratings.data;
+  const { rows, absent = [] } = ratings.data;
   const { games, byes, week: now, season } = week.data;
   const members = saved.players.map((id): Member => {
     const player = list.data!.find((p) => p.id === id);
@@ -80,12 +81,26 @@ export default function TeamPlanner() {
     const state = !player && !id.startsWith("DST-") ? "No longer in the data" : !team ? "Not on a roster" : !game ? (bye === now ? "On bye" : "No game this week")
       : !rating ? (player?.status && player.status !== "ACT" && ROSTER_STATUS[player.status]) || "Not rated: not an expected regular" : rating.status === "Out" ? "Out" : rating.status ?? "";
     return {
-      id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
+      started, id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
       points: !game || !rating || rating.status === "Out" || waiting ? null : rating.points[f],
       note: [state, started && "game has started"].filter(Boolean).join(", "),
     };
   });
   const { starters, bench } = bestLineup(members, saved.slots);
+  // Everyone who is out or might be: who takes his spot here, and who takes his job on his own team.
+  const missing = members.filter((m) => !m.started && m.rating && (m.rating.status === "Out" || UNSURE.includes(m.rating.status ?? ""))).map((m) => {
+    const absence = absent.find((a) => a.id === m.id);
+    const out = m.rating!.status === "Out";
+    const playing = members.map((p) => (p.id === m.id ? { ...p, points: m.rating!.points[f] } : p));
+    const without = members.map((p) => (p.id === m.id ? { ...p, points: null } : p.id === absence?.backup ? { ...p, points: p.started ? p.points : absence.points[f] } : p));
+    const starts = bestLineup(playing, saved.slots).starters.some((s) => s.player?.id === m.id);
+    return { m, out, absence, starts, next: swapIn(playing, without, saved.slots)[0] as Member | undefined };
+  });
+  const promoted = (id: string) => absent.filter((a) => a.backup === id).map((a) => {
+    const [now, before] = [a.points[f], a.before?.[f]];
+    const from = before !== undefined && now - before >= 0.5 ? `, up from ${before.toFixed(1)}` : "";
+    return a.status === "Out" ? `Steps in for ${a.name}, who is out${from}` : `Steps in if ${a.name} sits: ${now.toFixed(1)}${from}`;
+  });
   const total = starters.reduce((n, s) => n + (s.player?.points ?? 0), 0);
   const off = byeWeeks(members, saved.slots, now);
   const league = rows.filter((r) => r.status !== "Out" && !r.status?.startsWith("Plays if")).map((r) => ({ position: r.position, points: r.points[f] }));
@@ -113,7 +128,7 @@ export default function TeamPlanner() {
       <td className={cell}>{m ? <><Name member={m} /> {m.position}, <Team team={m.team} /></> : <strong className="text-warn">Empty: no one can fill this</strong>}</td>
       <td className={cell}>{m && (m.points !== null ? m.points.toFixed(1) : "Not available")}</td>
       <td className={cell}>{m && m.rating && m.points !== null && `${m.rating.low[f].toFixed(1)} to ${m.rating.high[f].toFixed(1)}`}</td>
-      <td className={cell}>{extra}{m?.note && <span className="text-warn">{m.note[0].toUpperCase() + m.note.slice(1)}</span>}</td>
+      <td className={cell}>{extra}{m && promoted(m.id).map((t) => <strong key={t} className="mr-3">{t}</strong>)}{m?.note && <span className="text-warn">{m.note[0].toUpperCase() + m.note.slice(1)}</span>}</td>
     </tr>
   );
 
@@ -160,6 +175,35 @@ export default function TeamPlanner() {
             <Grid label="Suggested lineup" heads={["Start", "Player", "Projected", "Low to high", "Notes"]}>
               {starters.map((s, i) => row(s.player, SLOTS[s.slot].label, `${s.slot}${i}`, s.close && <span className="mr-3">Close call with {s.close.name} ({s.close.points!.toFixed(1)})</span>))}
             </Grid>
+          </section>
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+            <h2>Injuries and who steps in</h2>
+            {missing.length === 0 ? <p>None of your rated players is out, questionable or missing practice.</p> : (
+              <ul className="border border-line bg-sheet">
+                {missing.map(({ m, out, absence, starts, next }) => {
+                  const mine = absence && saved.players.includes(absence.backup);
+                  const better = absence && starts && !mine && absence.points[f] > (next?.points ?? 0);
+                  return (
+                    <li key={m.id} className="grid gap-1 border-t border-line px-3 py-2.5 first:border-t-0">
+                      <p><Name member={m} /> {m.position}, <Team team={m.team} /> <strong className="text-warn">{out ? "Out" : `${m.rating!.status}, not ruled out`}</strong></p>
+                      <p>
+                        {!starts ? "He wouldn’t be in your best lineup, so nothing changes."
+                          : next ? <>{out ? "Start " : "If he sits, start "}<strong>{next.name}</strong> in his place, projected {next.points!.toFixed(1)}.</>
+                          : <strong className="text-warn">{out ? "No one on your bench can fill his spot." : "If he sits, no one on your bench can fill his spot."}</strong>}
+                      </p>
+                      {absence && (
+                        <p>
+                          <Link className="link" href={`/player?id=${absence.backup}`}>{absence.backup_name}</Link> takes over for {m.team}, projected {absence.points[f].toFixed(1)}
+                          {absence.before && absence.points[f] - absence.before[f] >= 0.5 && `, up from ${absence.before[f].toFixed(1)}`}. {mine ? (next?.id !== absence.backup && starters.some((s) => s.player?.id === absence.backup) ? "He’s already in your lineup." : "He’s on your team.") : "He’s not on your team."}
+                          {better && <strong> He projects higher than your replacement, so add him if he’s available.</strong>}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="max-w-[80ch] text-sm text-muted">From official injury reports, rosters and depth charts, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
           </section>
           {bench.length > 0 && (
             <section className="grid grid-cols-[minmax(0,1fr)] gap-2">

@@ -49,6 +49,13 @@ export function bestLineup<T extends Entry>(players: T[], slots: Saved["slots"])
   return { starters, bench: left };
 }
 
+/** Who enters the lineup when it changes from one set of projections to another. */
+export function swapIn<T extends Entry>(from: T[], to: T[], slots: Saved["slots"]): T[] {
+  const ids = (players: T[]) => bestLineup(players, slots).starters.flatMap((s) => (s.player ? [s.player] : []));
+  const had = new Set(ids(from).map((p) => p.id));
+  return ids(to).filter((p) => !had.has(p.id));
+}
+
 const empty = (players: Entry[], slots: Saved["slots"]) => bestLineup(players, slots).starters.filter((s) => !s.player).length;
 
 /** Weeks still to come with someone on bye, and how many more slots than usual that leaves empty. */

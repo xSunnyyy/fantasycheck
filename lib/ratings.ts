@@ -8,7 +8,9 @@ export type Rating = {
   /** Chance of a rushing or receiving touchdown, 0 to 1. */
   td?: number;
 };
-export type Ratings = { season: number; week: number; rows: Rating[]; before: { season?: number; week?: number; points?: Record<string, Points> } };
+/** A regular who is out or may be, and the teammate who takes his job. `points` is the backup without him, `before` with him playing. */
+export type Absence = { id: string; name: string; position: string; team: string; status: string; backup: string; backup_name: string; points: Points; before: Points | null };
+export type Ratings = { season: number; week: number; rows: Rating[]; absent?: Absence[]; before: { season?: number; week?: number; points?: Record<string, Points> } };
 export type DraftPlayer = {
   id: string; name: string; position: string; team: string; rookie: boolean; points: Points; low: Points; high: Points;
   adp: Record<"std" | "half" | "ppr" | "superflex", number | null>; why: string;
