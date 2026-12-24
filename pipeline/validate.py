@@ -14,6 +14,11 @@ RULES = {
     "snaps": (["pfr_player_id", "game_id", "season", "week", "team", "offense_snaps", "offense_pct"], ["pfr_player_id", "game_id"]),
     "rosters": (["gsis_id", "full_name", "team", "position", "season"], None),
     "schedules": (["game_id", "season", "week", "home_team", "away_team", "gameday"], ["game_id"]),
+    "pbp": (["game_id", "play_id", "week", "posteam", "defteam", "epa", "wp", "pass", "rush"], ["game_id", "play_id"]),
+    "injuries": (["gsis_id", "season", "week", "team", "report_status", "practice_status"], None),
+    "depth": (["gsis_id"], None),
+    "ftn": (["nflverse_game_id", "nflverse_play_id", "is_motion", "is_play_action", "n_blitzers"], ["nflverse_game_id", "nflverse_play_id"]),
+    "participation": (["nflverse_game_id", "play_id", "offense_personnel", "defense_man_zone_type"], ["nflverse_game_id", "play_id"]),
     "players": (["gsis_id", "pfr_id", "display_name"], None),
 }
 # Widest believable single-game values. The all-time records sit inside these.
@@ -63,3 +68,20 @@ def check_teams_reported(stats: pl.DataFrame, schedule: pl.DataFrame, today: dat
     missing = expected - set(stats.select("game_id", "team").unique().rows())
     if missing:
         raise ValidationError(f"stats: no player stats for {len(missing)} finished team-games, such as {sorted(missing)[:3]}")
+
+
+def check_output(players: list[dict], teams: list[dict], previous_players: int) -> None:
+    """Final look at what is about to be published."""
+    ids = [p["id"] for p in players]
+    problems = []
+    if len(ids) != len(set(ids)):
+        problems.append("duplicate players")
+    if len(ids) < previous_players * (1 - MAX_DROP):
+        problems.append(f"players fell from {previous_players} to {len(ids)}")
+    if len({t["team"] for t in teams}) != 32:
+        problems.append(f"expected 32 teams, found {len({t['team'] for t in teams})}")
+    shares = [k for t in teams for k, v in t.items() if k.endswith("_rate") and v is not None and not 0 <= v <= 1]
+    if shares:
+        problems.append(f"rates outside 0 to 1: {sorted(set(shares))}")
+    if problems:
+        raise ValidationError("output: " + "; ".join(problems))

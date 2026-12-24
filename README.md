@@ -27,6 +27,8 @@ python3 -m venv .venv
 - `pipeline.build --history` also rebuilds completed seasons, which daily runs leave alone.
 - `pipeline.coverage` remeasures what each source covers. It downloads about 1 GB.
 
+A rebuild with `--history` also downloads about 1 GB and takes under a minute on a fast connection.
+
 ## Automatic updates
 
 `.github/workflows/data.yml` runs the tests, rebuilds the data, and commits to `main` only if something changed. All times are Eastern, and GitHub handles daylight saving:

@@ -4,15 +4,18 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Status
 
-- Phase 1 (foundation): built. Eight sample players, 2025 plus the current season.
-- Next, Phase 2: all seasons from 2016; Players, Compare, Teams, Matchups, Data status.
-- Then 3 context (schemes, coaches, movement, weather), 4 news and Claude notes, 5 ratings, 6 My Team.
+- Phase 1 (foundation) and Phase 2 (core research, all seasons from 2016): built.
+- Next, Phase 3: schemes, coaches, coordinators, movement and weather.
+- Then 4 news and Claude notes, 5 ratings, 6 My Team.
 
 ## Architecture
 
 - `pipeline/` (Python, Polars) -> `public/data/*.json` -> static Next.js export (`app/`, `components/`, `lib/`).
-- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `build.py` runs it all, `coverage.py` measures sources by hand.
+- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `teams.py` derives tendencies and man/zone splits, `matchups.py` builds the current week, `build.py` runs it all, `coverage.py` measures sources by hand.
 - `players/{gsis_id}/history.json` holds completed seasons and is not rewritten on daily runs. `current.json` holds the live season. Game rows are arrays that match `columns`.
+- `players.json` is the searchable index, `teams/{season}.json` holds all 32 teams, `week.json` the current matchups, `depth.json` the latest depth charts. `facts.json` carries what daily runs need from past seasons.
+- When a new season starts, the next run rebuilds history by itself.
+- Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
 - Claude notes (Phase 4) will live in `public/data/notes/`. The pipeline must never touch that folder, and the notes task must touch nothing else.
 
@@ -38,7 +41,8 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 ## Data facts worth knowing
 
 - Man/zone starts in 2018, and its provider and labelling changed in 2023: compare only within a season.
-- Participation is published after the season. FTN charting starts in 2022 and covers the current season.
+- Schedules, snaps, rosters and injuries use OAK and SD for old seasons while stats use LV and LAC. `sources.fetch` normalizes them.
+- Participation is published after the season. The site shows last season's values marked Estimate. FTN charting starts in 2022 and covers the current season.
 - Depth charts changed format in 2025 (dated snapshots, no week). The trades file lacks in-season 2026 trades.
 - FTN and participation play IDs need casting to integers before joining play-by-play.
 - nflverse posts rosters and injuries around noon Eastern, so an 11:35 a.m. run may miss inactives.

@@ -1,26 +1,62 @@
-import SortableTable from "@/components/SortableTable";
+import Link from "next/link";
+import Team from "@/components/Team";
 import Updated from "@/components/Updated";
-import { getIndex } from "@/lib/data";
+import { getWeek } from "@/lib/data";
+import { formatKickoff, formatSpread } from "@/lib/types";
+
+const FANTASY = ["QB", "RB", "FB", "WR", "TE", "K"];
 
 export default function Home() {
-  const index = getIndex();
+  const { season, week, games, injuries } = getWeek();
+  const major = Object.entries(injuries)
+    .flatMap(([team, list]) => list.map((i) => ({ ...i, team })))
+    .filter((i) => FANTASY.includes(i.position) && (i.status === "Out" || i.status === "Doubtful"));
+  const cell = "border-t border-line px-2.5 py-2 whitespace-nowrap";
   return (
     <>
       <div className="grid gap-2">
-        <h1>Players</h1>
-        <p className="max-w-[70ch]">
-          A sample of {index.players.length} players, with {index.history_seasons.join(", ")} complete and {index.season} through
-          week {index.through_week}. Every player and all seasons since 2016 arrive in Phase 2.
-        </p>
-        <Updated ids={["stats", "rosters"]} />
+        <h1>{season} season, week {week}</h1>
+        <Updated ids={["schedules", "injuries", "stats"]} />
       </div>
-      <SortableTable
-        caption="Players" sortBy="name" rows={index.players}
-        columns={[
-          { key: "name", label: "Player", format: "player" }, { key: "position", label: "Position", format: "text" },
-          { key: "team", label: "Team", format: "team" }, { key: "rookie_season", label: "First season" },
-        ]}
-      />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <h2>Games</h2>
+          <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label="Games this week">
+            <table className="w-full text-sm">
+              <thead className="bg-band text-left">
+                <tr>{["Game", "Kickoff", "Spread", "Total", "Implied points"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {games.map((g) => (
+                  <tr key={g.id}>
+                    <th scope="row" className={`${cell} text-left`}>
+                      <Link className="link" href={`/matchups?game=${g.id}`}>{g.away} {g.neutral ? "vs" : "at"} {g.home}</Link>
+                    </th>
+                    <td className={cell}>{g.home_score !== null ? `Final: ${g.away} ${g.away_score}, ${g.home} ${g.home_score}` : formatKickoff(g)}</td>
+                    <td className={cell}>{formatSpread(g)}</td>
+                    <td className={cell}>{g.total ?? "Not available"}</td>
+                    <td className={cell}>{g.home_implied === null ? "Not available" : `${g.away} ${g.away_implied}, ${g.home} ${g.home_implied}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="grid gap-2">
+          <h2>Fantasy players out or doubtful</h2>
+          <p className="text-sm text-muted">From this week’s official reports. Teams that haven’t filed a final report yet aren’t listed.</p>
+          {major.length === 0 ? <p>No one is listed as out or doubtful yet.</p> : (
+            <ul className="border border-line bg-sheet text-sm">
+              {major.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line px-2.5 py-2 first:border-t-0">
+                  <span><Link className="link font-semibold" href={`/player?id=${i.id}`}>{i.name}</Link> {i.position}, <Team team={i.team} /></span>
+                  <span>{i.status}{i.injury && `, ${i.injury.toLowerCase()}`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </>
   );
 }

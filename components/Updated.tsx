@@ -8,8 +8,8 @@ export default function Updated({ ids }: { ids: string[] }) {
     <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       {sources.map((s) => (
         <li key={s.id}>
-          {s.label} updated {formatTime(s.updated)}
-          {s.state !== "ok" && <strong className="text-warn"> (stale: last update failed)</strong>}
+          {s.state === "unpublished" ? `${s.label}: not published yet` : `${s.label} updated ${formatTime(s.updated)}`}
+          {s.state === "stale" && <strong className="text-warn"> (stale: last update failed)</strong>}
         </li>
       ))}
     </ul>

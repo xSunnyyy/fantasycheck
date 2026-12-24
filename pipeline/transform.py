@@ -2,6 +2,9 @@
 import polars as pl
 
 SKILL = ["QB", "RB", "FB", "WR", "TE", "K"]
+PRACTICE = {"Did Not Participate In Practice": "Did not practice", "Limited Participation in Practice": "Limited practice"}
+# Real fantasy players that nflverse lists at a non-fantasy position.
+POSITION_FIXES = {"00-0040718": "WR", "00-0034420": "TE"}  # Travis Hunter, Jordan Thomas
 
 # Integer stat columns copied from nflverse into every game log.
 STATS = [
@@ -9,10 +12,20 @@ STATS = [
     "carries", "rushing_yards", "rushing_tds",
     "targets", "receptions", "receiving_yards", "receiving_tds", "receiving_air_yards",
 ]
-COLUMNS = [
-    "week", "type", "date", "team", "opp", "site", "result", "snaps", "snap_pct",
-    *STATS, "target_share", "fumbles_lost", "std", "half", "ppr",
-]
+KICKING = ["fg_made", "fg_att", "fg_made_40_49", "fg_made_50_59", "fg_made_60_", "pat_made", "pat_att"]
+RED_ZONE = ["rz_attempts", "rz_carries", "rz_targets"]
+GAME = ["week", "type", "date", "team", "opp", "site", "result", "roof", "temp", "wind", "snaps", "snap_pct"]
+POINTS = ["std", "half", "ppr"]
+SHARES = ["target_share", "air_yards_share"]
+COLUMNS = {
+    "K": [*GAME, *KICKING, *POINTS],
+    "other": [*GAME, *STATS, *SHARES, *RED_ZONE, "fumbles_lost", *POINTS],
+}
+
+
+def with_position(frame: pl.DataFrame, id_column: str = "player_id") -> pl.DataFrame:
+    fixed = pl.col(id_column).replace_strict(POSITION_FIXES, default=None, return_dtype=pl.String)
+    return frame.with_columns(position=pl.coalesce(fixed, "position"))
 
 
 def standard_points() -> pl.Expr:
@@ -24,6 +37,12 @@ def standard_points() -> pl.Expr:
         + (c("passing_2pt_conversions") + c("rushing_2pt_conversions") + c("receiving_2pt_conversions")) * 2
         - fumbles_lost() * 2
     )
+
+
+def kicker_points() -> pl.Expr:
+    """3 points to 39 yards, 4 from 40-49, 5 from 50 or more, 1 per extra point."""
+    c = lambda name: pl.col(name).fill_null(0)
+    return c("fg_made") * 3 + c("fg_made_40_49") + (c("fg_made_50_59") + c("fg_made_60_")) * 2 + c("pat_made")
 
 
 def fumbles_lost() -> pl.Expr:
@@ -47,30 +66,52 @@ def map_snap_ids(snaps: pl.DataFrame, players: pl.DataFrame) -> tuple[pl.DataFra
     return joined.filter(pl.col("player_id").is_not_null()), report
 
 
-def game_logs(stats: pl.DataFrame, snaps: pl.DataFrame, schedule: pl.DataFrame) -> pl.DataFrame:
+def red_zone(plays: pl.DataFrame) -> pl.DataFrame:
+    """Pass attempts, carries and targets that started inside the opponent's 20."""
+    inside = plays.filter(pl.col("yardline_100") <= 20)
+    parts = [
+        inside.filter(condition).group_by("game_id", player_id=column).len(name)
+        for column, condition, name in (
+            ("passer_player_id", (pl.col("pass_attempt") == 1) & (pl.col("sack") == 0), "rz_attempts"),
+            ("rusher_player_id", pl.col("rush_attempt") == 1, "rz_carries"),
+            ("receiver_player_id", pl.col("pass_attempt") == 1, "rz_targets"),
+        )
+    ]
+    out = parts[0]
+    for part in parts[1:]:
+        out = out.join(part, on=["player_id", "game_id"], how="full", coalesce=True)
+    return out.filter(pl.col("player_id").is_not_null()).with_columns(pl.col(RED_ZONE).cast(pl.Int64))
+
+
+def game_logs(stats: pl.DataFrame, snaps: pl.DataFrame, schedule: pl.DataFrame, rz: pl.DataFrame) -> pl.DataFrame:
     """One row per player-game. Keeps games with offensive snaps but no recorded stats."""
+    stats = with_position(stats)
+    kick = pl.when(pl.col("position") == "K").then(kicker_points()).otherwise(0)
+    base = standard_points() + kick
+    catches = pl.col("receptions").fill_null(0)
     stats = stats.select(
-        "player_id", "game_id", "team", *STATS, "target_share",
-        fumbles_lost=fumbles_lost(), std=standard_points(),
-        half=standard_points() + pl.col("receptions").fill_null(0) * 0.5,
-        ppr=standard_points() + pl.col("receptions").fill_null(0),
+        "player_id", "game_id", "position", "team", *STATS, *KICKING, *SHARES,
+        fumbles_lost=fumbles_lost(), std=base, half=base + catches * 0.5, ppr=base + catches,
     )
-    snaps = snaps.filter(pl.col("offense_snaps") > 0).select(
-        "player_id", "game_id", pl.col("team").alias("snap_team"),
+    snaps = with_position(snaps.filter(pl.col("offense_snaps") > 0)).select(
+        "player_id", "game_id", snap_team="team", snap_position="position",
         snaps=pl.col("offense_snaps").cast(pl.Int64), snap_pct="offense_pct",
     )
-    zero = [*STATS, "target_share", "fumbles_lost", "std", "half", "ppr"]
+    zero = [*STATS, *KICKING, *SHARES, "fumbles_lost", *POINTS]
     logs = stats.join(snaps, on=["player_id", "game_id"], how="full", coalesce=True).with_columns(
         pl.coalesce("team", "snap_team").alias("team"),
+        pl.coalesce("position", "snap_position").alias("position"),
         # A snap-only row really does mean zero stats; a stats row keeps its nulls.
         *(pl.when(pl.col("std").is_null()).then(0).otherwise(pl.col(c)).alias(c) for c in zero),
-    )
+    ).join(rz, on=["player_id", "game_id"], how="left").with_columns(pl.col(RED_ZONE).fill_null(0))
     games = schedule.select(
-        "game_id", "week", "game_type", "gameday", "location", "home_team", "away_team", "home_score", "away_score"
+        "game_id", "week", "game_type", "gameday", "location", "home_team", "away_team", "home_score", "away_score",
+        "roof", "temp", "wind",
     )
     home = pl.col("team") == pl.col("home_team")
     own = pl.when(home).then(pl.col("home_score")).otherwise(pl.col("away_score"))
     other = pl.when(home).then(pl.col("away_score")).otherwise(pl.col("home_score"))
+    indoors = pl.col("roof").is_in(["dome", "closed"])
     return logs.join(games, on="game_id", how="inner").with_columns(
         type=pl.when(pl.col("game_type") == "REG").then(pl.lit("REG")).otherwise(pl.lit("POST")),
         date=pl.col("gameday").cast(pl.String),
@@ -84,11 +125,29 @@ def game_logs(stats: pl.DataFrame, snaps: pl.DataFrame, schedule: pl.DataFrame) 
                 own.cast(pl.Int64), other.cast(pl.Int64),
             )
         ),
+        # Domes and closed roofs are no-weather games.
+        temp=pl.when(indoors).then(None).otherwise(pl.col("temp")).cast(pl.Int64),
+        wind=pl.when(indoors).then(None).otherwise(pl.col("wind")).cast(pl.Int64),
         snap_pct=pl.col("snap_pct").round(3),
-        target_share=pl.col("target_share").round(3),
-        std=pl.col("std").round(2), half=pl.col("half").round(2), ppr=pl.col("ppr").round(2),
-    ).select("player_id", *COLUMNS).sort("player_id", "week")
+        **{c: pl.col(c).round(3) for c in SHARES}, **{c: pl.col(c).round(2) for c in POINTS},
+    ).sort("player_id", "week")
 
 
-def player_games(logs: pl.DataFrame, player_id: str) -> dict:
-    return {"columns": COLUMNS, "rows": [list(r) for r in logs.filter(pl.col("player_id") == player_id).select(COLUMNS).rows()]}
+def rows_by_player(frame: pl.DataFrame, columns: list[str]) -> dict[str, list[list]]:
+    out: dict[str, list[list]] = {}
+    for player_id, *row in frame.select("player_id", *columns).iter_rows():
+        out.setdefault(player_id, []).append(row)
+    return out
+
+
+def injury_rows(injuries: pl.DataFrame | None) -> dict[str, list[list]]:
+    """[season, week, injury, game status, practice status], skipping full participants with no status."""
+    if injuries is None:
+        return {}
+    practice = pl.col("practice_status").replace_strict(PRACTICE, default=None)
+    status = pl.when(pl.col("report_status").is_in(["Out", "Doubtful", "Questionable"])).then("report_status")
+    frame = injuries.select(
+        "season", player_id="gsis_id", week=pl.col("week").cast(pl.Int64),
+        injury=pl.coalesce("report_primary_injury", "practice_primary_injury"), status=status, practice=practice,
+    ).filter(pl.col("status").is_not_null() | pl.col("practice").is_not_null()).unique(["player_id", "week"], keep="last")
+    return rows_by_player(frame.sort("player_id", "week"), ["season", "week", "injury", "status", "practice"])

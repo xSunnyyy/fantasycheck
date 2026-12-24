@@ -1,4 +1,4 @@
-import { getCoverage, getStatus } from "@/lib/data";
+import { getCoverage, getIndex, getStatus, getUnmatched } from "@/lib/data";
 import { formatTime } from "@/lib/types";
 
 const cell = "border-b border-line px-2.5 py-1.5 text-right whitespace-nowrap";
@@ -36,6 +36,8 @@ function Grid({ caption, seasons, data, suffix = "" }: {
 export default function StatusPage() {
   const { sources, probes, season } = getStatus();
   const coverage = getCoverage();
+  const index = getIndex();
+  const unmatched = getUnmatched();
   return (
     <>
       <h1>Data status</h1>
@@ -51,7 +53,7 @@ export default function StatusPage() {
               {sources.map((s) => (
                 <tr key={s.id} className="border-t border-line">
                   <th scope="row" className="px-2.5 py-1.5 text-left font-semibold">{s.label}</th>
-                  <td className="px-2.5 py-1.5">{s.state === "ok" ? "Current" : <strong className="text-warn">Stale: last update failed</strong>}</td>
+                  <td className="px-2.5 py-1.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? "Published after the season" : <strong className="text-warn">Stale: last update failed</strong>}</td>
                   <td className="px-2.5 py-1.5">{formatTime(s.updated)}</td>
                   <td className="px-2.5 py-1.5">{s.rows?.toLocaleString("en-US") ?? "Not available"}</td>
                 </tr>
@@ -85,10 +87,25 @@ export default function StatusPage() {
       </section>
 
       <section className="grid gap-2">
+        <h2>Player matching</h2>
+        <p className="max-w-[75ch]">
+          {index.players.toLocaleString("en-US")} players since 2016, joined by ID and never by name.{" "}
+          {unmatched === 0 ? "Every quarterback, back, receiver, tight end and kicker with a snap was matched." : `${unmatched} player-seasons in the snap counts could not be matched, so those games have no snap data.`}
+        </p>
+      </section>
+
+      <section className="grid gap-2">
+        <h2>Model test results</h2>
+        <p>Not available. Ratings and their tests arrive in Phase 5.</p>
+      </section>
+
+      <section className="grid gap-2">
         <h2>Known gaps</h2>
         <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
           <li>Man, zone and coverage type start in 2018. The provider changed in 2023 and labels plays differently, so compare teams only within a season.</li>
           <li>Participation data (personnel, box, pressure, coverage) is published after a season ends.</li>
+          <li>This season’s personnel, coverage and pressure figures are last season’s, marked Estimate. Blitz, motion and play action are current.</li>
+          <li>Raiders and Chargers games before their moves appear under LV and LAC.</li>
           <li>FTN charting (play action, motion, screens, blitz) starts in 2022.</li>
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
           <li>The trades file stops at April 17, 2026, so trades made during the 2026 season are missing.</li>

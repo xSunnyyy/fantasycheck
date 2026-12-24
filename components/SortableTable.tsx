@@ -1,17 +1,19 @@
 "use client";
 import { useState } from "react";
 import type { Row, Value } from "@/lib/types";
+import Link from "next/link";
 import Team from "./Team";
 
-export type Column = { key: string; label: string; title?: string; format?: "percent" | "decimal" | "team" | "player" | "text" };
+export type Column = { key: string; label: string; title?: string; format?: "percent" | "decimal" | "hundredths" | "team" | "player" | "text" };
 
 function Cell({ column, row }: { column: Column; row: Row }) {
   const value = row[column.key];
-  if (column.format === "team") return <Team team={value as string | null} />;
+  if (column.format === "team") return <Team team={value as string | null} link />;
   if (value === null || value === undefined) return <span className="text-muted">Not available</span>;
-  if (column.format === "player") return <a className="link font-semibold" href={`/player?id=${row.id}`}>{value}</a>;
+  if (column.format === "player") return <Link className="link font-semibold" href={`/player?id=${row.id}`}>{value}</Link>;
   if (column.format === "percent") return <>{Math.round(Number(value) * 100)}%</>;
   if (column.format === "decimal") return <>{Number(value).toFixed(1)}</>;
+  if (column.format === "hundredths") return <>{Number(value).toFixed(2)}</>;
   return <>{value}</>;
 }
 
@@ -20,8 +22,8 @@ function compare(a: Value, b: Value) {
 }
 
 /** The first column stays put when scrolling sideways, and the header stays put when scrolling down. */
-export default function SortableTable({ caption, columns, rows, sortBy, descending = false }: {
-  caption: string; columns: Column[]; rows: Row[]; sortBy: string; descending?: boolean;
+export default function SortableTable({ caption, columns, rows, sortBy, descending = false, limit = Infinity }: {
+  caption: string; columns: Column[]; rows: Row[]; sortBy: string; descending?: boolean; limit?: number;
 }) {
   const [sort, setSort] = useState({ key: sortBy, desc: descending });
   const sorted = [...rows].sort((x, y) => {
@@ -29,9 +31,12 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
     if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1; // missing values always last
     return sort.desc ? compare(b, a) : compare(a, b);
   });
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? sorted : sorted.slice(0, limit);
   const isText = (c: Column) => c.format === "text" || c.format === "team" || c.format === "player";
 
   return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
     <div className="max-h-[80vh] overflow-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{caption}</caption>
@@ -57,7 +62,7 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row, r) => (
+          {visible.map((row, r) => (
             <tr key={r}>
               {columns.map((c, i) => {
                 const className = `border-b border-line px-2.5 py-1.5 whitespace-nowrap ${isText(c) ? "text-left" : "pr-5 text-right"}`;
@@ -69,6 +74,12 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
           ))}
         </tbody>
       </table>
+    </div>
+    {visible.length < sorted.length && (
+      <button onClick={() => setShowAll(true)} className="min-h-11 cursor-pointer justify-self-start border border-line bg-sheet px-4">
+        Show all {sorted.length.toLocaleString("en-US")}
+      </button>
+    )}
     </div>
   );
 }

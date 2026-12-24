@@ -13,6 +13,10 @@ import requests
 CACHE = Path(__file__).parent.parent / ".cache"
 RELEASES = "https://github.com/nflverse/nflverse-data/releases/download"
 
+# Relocated teams appear under both codes depending on the source. Everything uses the current one.
+TEAM_CODES = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
+TEAM_COLUMNS = ["team", "opponent", "opponent_team", "club_code", "home_team", "away_team", "posteam", "defteam"]
+
 # id -> (label, nflverse release tag, loader taking a season)
 SOURCES = {
     "stats": ("Weekly player stats", "stats_player", nflreadpy.load_player_stats),
@@ -20,7 +24,14 @@ SOURCES = {
     "rosters": ("Rosters", "rosters", nflreadpy.load_rosters),
     "schedules": ("Schedule and results", "schedules", nflreadpy.load_schedules),
     "players": ("Player IDs", "players", lambda _: nflreadpy.load_players()),
+    "pbp": ("Play-by-play", "pbp", nflreadpy.load_pbp),
+    "injuries": ("Injury reports", "injuries", nflreadpy.load_injuries),
+    "depth": ("Depth charts", "depth_charts", nflreadpy.load_depth_charts),
+    "ftn": ("FTN charting", "ftn_charting", nflreadpy.load_ftn_charting),
+    "participation": ("Participation", "pbp_participation", nflreadpy.load_participation),
 }
+# These may legitimately not exist yet. The value is the first season they cover.
+OPTIONAL = {"injuries": 2016, "depth": 2016, "ftn": 2022, "participation": 2016}
 
 
 def parse_timestamp(text: str) -> str:
@@ -48,6 +59,7 @@ def fetch(source: str, season: int, loader=None, cache: Path = CACHE):
         frame = (loader or SOURCES[source][2])(season)
         if frame.is_empty():
             raise ValueError("source returned no rows")
+        frame = frame.with_columns(pl.col(c).replace(TEAM_CODES) for c in TEAM_COLUMNS if c in frame.columns)
     except Exception as exc:  # any download or parse failure means "stale", never a crash
         error = f"{type(exc).__name__}: {exc}"[:200]
         return (pl.read_parquet(path) if path.exists() else None), error

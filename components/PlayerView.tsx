@@ -1,134 +1,185 @@
 "use client";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { toRows, type Games, type Player, type Row } from "@/lib/types";
+import { useState } from "react";
+import { FORMATS, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
+import { regular, statColumns, summarize } from "@/lib/stats";
+import type { Index, Row } from "@/lib/types";
+import { Loading, ScoringToggle, Select } from "./Controls";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
 
-const FORMATS = { std: "Standard", half: "Half PPR", ppr: "PPR" } as const;
-type Format = keyof typeof FORMATS;
+const SMALL_GAMES = 6;
+const SMALL_PLAYS = 100;
+const indoors = (g: Row) => g.roof === "dome" || g.roof === "closed";
+const missing = "Not available";
 
-const PASSING: Column[] = [
-  { key: "completions", label: "Cmp", title: "Completions" }, { key: "attempts", label: "Att", title: "Pass attempts" },
-  { key: "passing_yards", label: "Pass yds" }, { key: "passing_tds", label: "Pass TD" }, { key: "passing_interceptions", label: "INT", title: "Interceptions" },
-];
-const RUSHING: Column[] = [{ key: "carries", label: "Carries" }, { key: "rushing_yards", label: "Rush yds" }, { key: "rushing_tds", label: "Rush TD" }];
-const RECEIVING: Column[] = [
-  { key: "targets", label: "Targets" }, { key: "target_share", label: "Tgt share", title: "Share of the team's targets", format: "percent" },
-  { key: "receptions", label: "Rec", title: "Receptions" }, { key: "receiving_yards", label: "Rec yds" }, { key: "receiving_tds", label: "Rec TD" },
-  { key: "receiving_air_yards", label: "Air yds", title: "Receiving air yards" },
-];
-const statColumns = (position: string) =>
-  position === "QB" ? [...PASSING, ...RUSHING] : position === "RB" ? [...RUSHING, ...RECEIVING] : [...RECEIVING, ...RUSHING];
+const SPLITS: Record<string, { label: string; group: (g: Row) => string }> = {
+  opp: { label: "Opponent", group: (g) => String(g.opp) },
+  site: { label: "Home or away", group: (g) => ({ H: "Home", A: "Away", N: "Neutral site" })[String(g.site)] ?? missing },
+  roof: { label: "Roof", group: (g) => ({ outdoors: "Outdoors", open: "Roof open", dome: "Dome", closed: "Roof closed" })[String(g.roof)] ?? missing },
+  temp: {
+    label: "Temperature",
+    group: (g) => indoors(g) ? "Indoors" : g.temp === null ? missing : Number(g.temp) < 40 ? "Below 40°F" : Number(g.temp) < 70 ? "40 to 69°F" : "70°F and up",
+  },
+  wind: { label: "Wind", group: (g) => indoors(g) ? "Indoors" : g.wind === null ? missing : Number(g.wind) >= 15 ? "15 mph and up" : "Under 15 mph" },
+};
 
-/** Regular-season totals. Shares are averages of the games that have them. */
-function totals(season: string, games: Row[], columns: Column[]): Row {
-  const regular = games.filter((g) => g.type === "REG");
-  const row: Row = { season, games: regular.length };
-  for (const c of [...columns, { key: "snap_pct", format: "percent" }]) {
-    const values = regular.map((g) => g[c.key]).filter((v): v is number => typeof v === "number");
-    const sum = values.reduce((a, b) => a + b, 0);
-    row[c.key] = values.length === 0 ? null : c.format === "percent" ? sum / values.length : sum;
+const STATUS: Record<string, string> = {
+  ACT: "Active roster", INA: "Inactive", RES: "Reserve list (injured or other)", DEV: "Practice squad", PUP: "Physically unable to perform",
+  SUS: "Suspended", RSN: "Reserve list (non-football)", NWT: "Not with team", EXE: "Exempt list", CUT: "Released", RET: "Retired",
+};
+const SNAPS: Column[] = [{ key: "snaps", label: "Snaps", title: "Offensive snaps" }, { key: "snap_pct", label: "Snap %", format: "percent" }];
+
+const weather = (g: Row) => indoors(g) ? "Indoors" : g.temp === null ? missing : `${g.temp}°F${g.wind === null ? "" : `, ${g.wind} mph`}`;
+const height = (inches: number | null) => (inches ? `${Math.floor(inches / 12)}′${inches % 12}″` : missing);
+
+function Splits({ data, stats }: { data: PlayerData; stats: Column[] }) {
+  const [format] = useFormat();
+  const [kind, setKind] = useState("opp");
+  const [season, setSeason] = useState("All");
+  const years = Object.keys(data.seasons).sort().reverse();
+  const games = regular(season === "All" ? years.flatMap((y) => data.seasons[y]) : data.seasons[season]);
+  const groups = new Map<string, Row[]>();
+  for (const g of games) {
+    const name = SPLITS[kind].group(g);
+    groups.set(name, [...(groups.get(name) ?? []), g]);
   }
-  for (const f of Object.keys(FORMATS)) {
-    row[f] = regular.reduce((a, g) => a + Number(g[f]), 0);
-    row[`${f}_avg`] = regular.length ? Number(row[f]) / regular.length : null;
-  }
-  return row;
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h2>Splits</h2>
+      <p className="text-sm text-muted">Regular-season per-game averages. Fewer than {SMALL_GAMES} games is marked as a small sample.</p>
+      <div className="flex flex-wrap gap-4">
+        <Select label="Split by" value={kind} onChange={setKind} options={Object.entries(SPLITS).map(([k, s]) => [k, s.label])} />
+        <Select label="Seasons" value={season} onChange={setSeason} options={["All", ...years]} />
+      </div>
+      {games.length === 0 ? <p>No regular-season games to split.</p> : (
+        <SortableTable
+          key={kind} caption={`Splits by ${SPLITS[kind].label.toLowerCase()}`} sortBy="games" descending
+          rows={[...groups].map(([split, g]) => ({ split, sample: g.length < SMALL_GAMES ? "Small sample" : "OK", ...summarize(g, stats, true) }))}
+          columns={[
+            { key: "split", label: SPLITS[kind].label, format: "text" }, { key: "games", label: "Games" }, { key: "sample", label: "Sample", format: "text" },
+            { key: `${format}_avg`, label: "Points", title: `${FORMATS[format]} points per game`, format: "decimal" },
+            ...(data.player.position === "K" ? [] : SNAPS.slice(1)), ...stats.map((c): Column => ({ ...c, format: c.format ?? "decimal" })),
+          ]}
+        />
+      )}
+    </section>
+  );
 }
 
-export default function PlayerView({ players }: { players: Player[] }) {
+function ManZone({ data }: { data: PlayerData }) {
+  const quarterback = data.player.position === "QB";
+  const rows = data.coverage.filter((c) => (quarterback ? c.attempts : c.targets) !== undefined).map((c) => ({
+    ...c, coverage: c.coverage === "man" ? "Man" : "Zone", sample: Number(c.plays) < SMALL_PLAYS ? "Small sample" : "OK",
+    per_attempt: c.attempts ? Number(c.pass_yards) / Number(c.attempts) : null,
+    target_rate: c.targets ? Number(c.targets) / Number(c.plays) : null, per_play: c.targets ? Number(c.rec_yards) / Number(c.plays) : null,
+  } as Row));
+  if (!rows.length) return null;
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h2>Against man and zone</h2>
+      <p className="max-w-[80ch] text-sm text-muted">
+        Regular season, 2018 to the last completed season. The charting provider changed in 2023, so compare man with zone inside one season, not across years.
+        Plays counts dropbacks the player was on the field for{quarterback ? "" : ", including any spent blocking"}. Fewer than {SMALL_PLAYS} is a small sample.
+      </p>
+      <SortableTable
+        caption="Production against man and zone coverage" sortBy="season" descending rows={rows}
+        columns={[
+          { key: "season", label: "Season" }, { key: "coverage", label: "Coverage", format: "text" }, { key: "plays", label: "Plays" }, { key: "sample", label: "Sample", format: "text" },
+          ...(quarterback ? [
+            { key: "attempts", label: "Att" }, { key: "completions", label: "Cmp" }, { key: "pass_yards", label: "Yards" },
+            { key: "per_attempt", label: "Yds/att", format: "decimal" }, { key: "pass_tds", label: "TD" }, { key: "interceptions", label: "INT" },
+          ] as Column[] : [
+            { key: "targets", label: "Targets" }, { key: "target_rate", label: "Targets/play", format: "percent" }, { key: "rec", label: "Rec" },
+            { key: "rec_yards", label: "Yards" }, { key: "per_play", label: "Yds/play", format: "decimal" }, { key: "rec_tds", label: "TD" },
+          ] as Column[]),
+        ]}
+      />
+    </section>
+  );
+}
+
+export default function PlayerView({ index }: { index: Index }) {
   const id = useSearchParams().get("id");
-  const player = players.find((p) => p.id === id);
-  const [seasons, setSeasons] = useState<Record<string, Row[]> | null>(null);
-  const [failed, setFailed] = useState(false);
+  const list = usePlayers();
+  const player = list.data?.find((p) => p.id === id);
+  const { data, failed } = useLoad(player ? player.id : null, () => loadPlayer(player!, index.season));
   const [chosen, setChosen] = useState<string | null>(null);
-  const [format, setFormat] = useState<Format>("half");
+  const [format] = useFormat();
 
-  useEffect(() => {
-    if (!player) return;
-    const load = async (file: string) => {
-      const r = await fetch(`/data/players/${player.id}/${file}.json`);
-      if (!r.ok) throw new Error(r.statusText);
-      return r.json();
-    };
-    Promise.all([load("history"), load("current")])
-      .then(([history, current]: [Record<string, Games>, Games & { season: number }]) => {
-        const all = Object.fromEntries(Object.entries(history).map(([y, g]) => [y, toRows(g)]));
-        setSeasons({ ...all, [current.season]: toRows(current) });
-      })
-      .catch(() => setFailed(true));
-  }, [player]);
-
-  if (!player) return <p>That player isn’t in the data. <a className="link" href="/">See all players</a></p>;
+  if (!list.data) return <Loading failed={list.failed} what="player" />;
+  if (!player) return <p>That player isn’t in the data. <Link className="link" href="/players">See all players</Link></p>;
 
   const stats = statColumns(player.position);
-  const years = Object.keys(seasons ?? {}).sort().reverse();
-  const season = chosen ?? years[0];
+  const snaps = player.position === "K" ? [] : SNAPS; // kickers have no offensive snaps
+  const years = Object.keys(data?.seasons ?? {}).sort().reverse();
+  const season = chosen && years.includes(chosen) ? chosen : years[0];
   const points: Column = { key: format, label: "Points", title: `${FORMATS[format]} fantasy points`, format: "decimal" };
+  const facts: [string, React.ReactNode][] = [
+    ["Position", player.position], ["Team", <Team key="t" team={player.team} link />], ["Roster status", player.team ? STATUS[player.status ?? ""] ?? "Not available" : "Not on a roster"], ["Born", player.birth_date ?? missing],
+    ["Height", height(player.height)], ["Weight", player.weight ? `${player.weight} lb` : missing], ["College", player.college ?? missing],
+    ["First season", player.rookie_season ?? missing],
+    ["Drafted", player.draft_year ? `${player.draft_year}, round ${player.draft_round}, pick ${player.draft_pick}` : "No draft record"],
+  ];
 
   return (
     <>
       <div className="grid gap-1">
         <h1>{player.name}</h1>
         <dl className="flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
-          <div><dt>Position</dt><dd>{player.position}</dd></div>
-          <div><dt>Team</dt><dd><Team team={player.team} /></dd></div>
-          <div><dt>Born</dt><dd>{player.birth_date ?? "Not available"}</dd></div>
-          <div><dt>First season</dt><dd>{player.rookie_season ?? "Not available"}</dd></div>
+          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
+        <Link className="link mt-2 justify-self-start" href={`/compare?ids=${player.id}`}>Compare with other players</Link>
       </div>
-
-      <fieldset className="flex flex-wrap items-center">
-        <legend className="mb-1 text-sm text-muted">Fantasy scoring</legend>
-        {(Object.keys(FORMATS) as Format[]).map((f) => (
-          <button
-            key={f} aria-pressed={format === f} onClick={() => setFormat(f)}
-            className={`-ml-px min-h-11 cursor-pointer border border-line px-4 first-of-type:ml-0 ${format === f ? "on" : "bg-sheet"}`}
-          >
-            {FORMATS[f]}
-          </button>
-        ))}
-      </fieldset>
-
-      {failed && <p role="alert">This player’s stats didn’t load. Check your connection and reload the page.</p>}
-      {!seasons && !failed && <p>Loading stats…</p>}
-      {seasons && (
+      <ScoringToggle />
+      {!data ? <Loading failed={failed} what="stats" /> : (
         <>
-          <section className="grid gap-2">
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h2>Season totals</h2>
-            <p className="text-sm text-muted">Regular season only. Snap and target shares are per-game averages.</p>
+            <p className="text-sm text-muted">Regular season only. Snap, target and air-yard shares are per-game averages.</p>
             <SortableTable
               caption="Season totals" sortBy="season" descending
-              rows={years.map((y) => totals(y, seasons[y], stats))}
+              rows={years.map((y) => ({ season: y, ...summarize(regular(data.seasons[y]), stats) }))}
               columns={[
                 { key: "season", label: "Season", format: "text" }, { key: "games", label: "Games", title: "Games with an offensive snap or a recorded stat" },
-                points, { key: `${format}_avg`, label: "Per game", format: "decimal" },
-                { key: "snap_pct", label: "Snap %", format: "percent" }, ...stats,
+                points, { key: `${format}_avg`, label: "Per game", format: "decimal" }, ...snaps.slice(1), ...stats,
               ]}
             />
           </section>
-          <section className="grid gap-2">
-            <div className="flex flex-wrap items-center gap-3">
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+            <div className="flex flex-wrap items-end gap-3">
               <h2>Game log</h2>
-              <label className="flex items-center gap-2 text-sm">
-                Season
-                <select value={season} onChange={(e) => setChosen(e.target.value)} className="min-h-11 border border-line bg-sheet px-3 text-base">
-                  {years.map((y) => <option key={y}>{y}</option>)}
-                </select>
-              </label>
+              <Select label="Season" value={season} onChange={setChosen} options={years} />
             </div>
-            {seasons[season].length === 0 ? <p>No games recorded in {season}.</p> : (
+            <SortableTable
+              key={season} caption={`${season} game log`} sortBy="week"
+              rows={data.seasons[season].map((g) => ({
+                ...g, stage: g.type === "REG" ? "Regular" : "Playoffs", weather: weather(g),
+                matchup: `${g.site === "A" ? "at" : "vs"} ${g.opp}${g.site === "N" ? " (neutral)" : ""}`,
+              }))}
+              columns={[
+                { key: "week", label: "Week" }, { key: "stage", label: "Stage", format: "text" }, { key: "team", label: "Team", format: "team" },
+                { key: "matchup", label: "Opponent", format: "text" }, { key: "result", label: "Result", format: "text" }, points,
+                ...snaps, ...stats,
+                { key: "weather", label: "Weather", format: "text" },
+              ]}
+            />
+          </section>
+          <Splits data={data} stats={stats} />
+          <ManZone data={data} />
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+            <h2>Injury history</h2>
+            <p className="text-sm text-muted">Official weekly reports since 2016. Injuries on injured reserve and in the off-season may not appear.</p>
+            {data.injuries.length === 0 ? <p>No injury reports found.</p> : (
               <SortableTable
-                key={season} caption={`${season} game log`} sortBy="week"
-                rows={seasons[season].map((g) => ({
-                  ...g, stage: g.type === "REG" ? "Regular" : "Playoffs",
-                  matchup: `${g.site === "A" ? "at" : "vs"} ${g.opp}${g.site === "N" ? " (neutral)" : ""}`,
+                caption="Injury history" sortBy="when" descending limit={15}
+                rows={data.injuries.map(([year, week, injury, status, practice]) => ({
+                  when: year * 100 + week, label: `${year}, week ${week}`, injury, status: status ?? "None", practice: practice ?? "Full or not listed",
                 }))}
                 columns={[
-                  { key: "week", label: "Week" }, { key: "stage", label: "Stage", format: "text" }, { key: "team", label: "Team", format: "team" },
-                  { key: "matchup", label: "Opponent", format: "text" }, { key: "result", label: "Result", format: "text" }, points,
-                  { key: "snaps", label: "Snaps", title: "Offensive snaps" }, { key: "snap_pct", label: "Snap %", format: "percent" }, ...stats,
+                  { key: "label", label: "Week", format: "text" }, { key: "injury", label: "Injury", format: "text" },
+                  { key: "status", label: "Game status", format: "text" }, { key: "practice", label: "Practice", format: "text" },
                 ]}
               />
             )}
