@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Modelled on a coach's laminated call sheet: cool white, dense, one highlighter. */
+:root {
+  color-scheme: light;
+  --page: #f1f5f8; --sheet: #ffffff; --band: #e4ebf0; --ink: #10202e; --muted: #4a5b6a;
+  --line: #c9d3db; --link: #0a5a8a; --mark: #ffe45c; --warn: #8a3b00;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #16222d; --sheet: #1d2b38; --band: #283a4a; --ink: #e8eef3; --muted: #a9b8c5;
+  --line: #3a4d5e; --link: #8cc8f0; --mark: #ffe45c; --warn: #ffb37a;
+}
+@theme inline {
+  --color-page: var(--page); --color-sheet: var(--sheet); --color-band: var(--band); --color-ink: var(--ink);
+  --color-muted: var(--muted); --color-line: var(--line); --color-link: var(--link); --color-mark: var(--mark);
+  --color-warn: var(--warn); --font-sans: var(--font-archivo), system-ui, sans-serif;
+}
+@layer base {
+  body { background: var(--page); color: var(--ink); font-variant-numeric: tabular-nums; }
+  h1, h2, th { font-stretch: 80%; }
+  h1 { font-size: 2.25rem; line-height: 1.05; font-weight: 800; }
+  h2 { font-size: 1.3rem; line-height: 1.2; font-weight: 750; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+}
+@layer components {
+  .link { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .on { background: var(--mark); color: #10202e; font-weight: 700; }
+}

@@ -1,0 +1,68 @@
+name: Update data
+
+on:
+  schedule:
+    # GitHub adjusts these for daylight saving time. Odd minutes avoid the busy top of the hour.
+    - cron: "17 7 * 9-12,1,2 *" # daily in season
+      timezone: "America/New_York"
+    - cron: "35 11 * 9-12,1,2 0" # Sunday, early inactives
+      timezone: "America/New_York"
+    - cron: "20 12 * 9-12,1,2 0" # Sunday, after nflverse's midday roster update
+      timezone: "America/New_York"
+    - cron: "17 7 * 3-8 1" # weekly in the off-season
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      history:
+        description: Rebuild completed seasons too
+        type: boolean
+        default: false
+      coverage:
+        description: Remeasure source coverage (slow)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # push the generated JSON; nothing else
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+      - run: pip install -r pipeline/requirements.txt
+      - run: python -m pytest -q pipeline
+      - run: python -m pipeline.build ${{ inputs.history && '--history' || '' }}
+      - if: inputs.coverage
+        run: python -m pipeline.coverage
+      - name: Commit changed data
+        env:
+          # Vercel Hobby only deploys commits authored by the account owner, so the
+          # default is the repository owner's own GitHub no-reply identity.
+          NAME: ${{ vars.COMMIT_NAME || github.repository_owner }}
+          EMAIL: ${{ vars.COMMIT_EMAIL || format('{0}+{1}@users.noreply.github.com', github.repository_owner_id, github.repository_owner) }}
+        run: |
+          git config user.name "$NAME"
+          git config user.email "$EMAIL"
+          git add public/data ':!public/data/notes'
+          if git diff --cached --quiet; then echo "No data changes"; exit 0; fi
+          git commit -m "data: update $(date -u +%F)"
+          push() { git pull --rebase origin main && git push origin HEAD:main; }
+          push || { sleep 15; push; }

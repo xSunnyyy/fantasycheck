@@ -1,0 +1,55 @@
+# FantasyCheck
+
+A personal NFL fantasy research site. A Python pipeline writes compact JSON into `public/data/`, and a static Next.js site reads it. There is no server, database, login or API key.
+
+## Run it
+
+You need Node 22 or later. The data is already in the repo, so this is all the site needs:
+
+```bash
+npm ci
+npm run dev
+```
+
+Then open http://localhost:3000. `npm run build` writes the finished static site to `out/`.
+
+## Refresh the data
+
+You need Python 3.13.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r pipeline/requirements.txt
+.venv/bin/python -m pytest -q pipeline
+.venv/bin/python -m pipeline.build
+```
+
+- `pipeline.build --history` also rebuilds completed seasons, which daily runs leave alone.
+- `pipeline.coverage` remeasures what each source covers. It downloads about 1 GB.
+
+## Automatic updates
+
+`.github/workflows/data.yml` runs the tests, rebuilds the data, and commits to `main` only if something changed. All times are Eastern, and GitHub handles daylight saving:
+
+- September to February: daily at 7:17 a.m., plus Sundays at 11:35 a.m. and 12:20 p.m.
+- March to August: Mondays at 7:17 a.m.
+
+GitHub can start scheduled runs late. To run one yourself, go to **Actions > Update data > Run workflow**.
+
+If a source is down, the run uses the last cached copy and marks that source stale. If data fails validation, the run fails and the site keeps the last good data.
+
+Commits use the repository owner's GitHub no-reply address. To use a different identity, add the repository variables `COMMIT_NAME` and `COMMIT_EMAIL` under **Settings > Secrets and variables > Actions > Variables**. The email must belong to the GitHub account connected to Vercel.
+
+## Deploy on Vercel
+
+1. In Vercel, choose **Add New > Project** and import this repository. Keep the default settings.
+2. Vercel redeploys on every push to `main`. The schedule above makes at most three data commits a day, against a Hobby limit of 100 deployments.
+3. On the Hobby plan, the project owner must be the author of each commit from a private repo, or the deployment is blocked. See [Vercel's rules](https://vercel.com/docs/deployments/troubleshoot-project-collaboration).
+
+### Make the site private
+
+Vercel Authentication is available on Hobby and can cover the production site ([docs](https://vercel.com/docs/deployment-protection)):
+
+1. Open the project's **Settings > Deployment Protection**.
+2. Turn on **Vercel Authentication** and choose **All Deployments**. "Standard Protection" leaves the production domain public.
+3. Open the site in a private window. It should ask you to log in to Vercel.
