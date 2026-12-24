@@ -1,4 +1,4 @@
-import { getCoaches, getCoverage, getIndex, getStatus, getUnmatched, getWeather } from "@/lib/data";
+import { getCoaches, getCoverage, getIndex, getNews, getStatus, getUnmatched, getUnmatchedNews, getWeather } from "@/lib/data";
 import type { Coach } from "@/lib/coaches";
 import { formatDay, formatTime, toRows, type Value } from "@/lib/types";
 
@@ -39,6 +39,8 @@ export default function StatusPage() {
   const coverage = getCoverage();
   const index = getIndex();
   const unmatched = getUnmatched();
+  const news = getNews();
+  const unsure = getUnmatchedNews();
   const weather = getWeather();
   const coaches = getCoaches();
   const titled = toRows<Coach>(coaches.columns, coaches.rows as Value[][]).filter((c) => c.role === "OC" || c.role === "DC");
@@ -133,13 +135,21 @@ export default function StatusPage() {
       </section>
 
       <section className="grid gap-2">
-        <h2>News feeds tested</h2>
-        <p className="text-sm text-muted">Headlines returned when coverage was measured. News arrives in Phase 4.</p>
+        <h2>News feeds</h2>
         <ul className="flex flex-wrap gap-x-6 gap-y-1">
-          {Object.entries(coverage.feeds).map(([name, items]) => (
-            <li key={name}>{name}: {items ? items : <strong className="text-warn">not working</strong>}</li>
+          {Object.entries(news.feeds).map(([name, error]) => (
+            <li key={name}>{name}: {error ? <strong className="text-warn">stale, last update failed</strong> : `${news.items.filter((i) => i.source === name).length} headlines`}</li>
           ))}
         </ul>
+        <p className="max-w-[75ch]">
+          Only the headline, link, source and time are kept, for 14 days. Promo-code ads and exact reprints are dropped. RotoWire tags use its player ID.
+          Elsewhere a full name counts only beside the player’s team or position.
+          RotoWire’s feed holds five updates at a time, so most of its updates between runs are missed.
+        </p>
+        <p className="max-w-[75ch]">
+          <strong>Names left untagged in the latest headlines ({unsure.length}):</strong>{" "}
+          {unsure.length ? unsure.map((u, i) => <span key={u.link + u.name}>{i > 0 && ", "}<a className="link" href={u.link}>{u.name.replace(/\b[a-z]/g, (c) => c.toUpperCase())}</a></span>) : "none"}.
+        </p>
       </section>
 
       <section className="grid gap-2">
@@ -149,6 +159,7 @@ export default function StatusPage() {
           <li>Stats, rosters and schedules: <a className="link" href="https://nflverse.nflverse.com">nflverse</a> (CC BY 4.0). Snap counts originate from Pro Football Reference.</li>
           <li>Charting, and participation from 2023: FTN Data through nflverse (CC BY-SA 4.0).</li>
           <li>Average draft position: <a className="link" href="https://fantasyfootballcalculator.com">Fantasy Football Calculator</a>.</li>
+          <li>News: headlines link to {Object.keys(news.feeds).join(", ")}, who own them.</li>
           <li>Weather: <a className="link" href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0).</li>
         </ul>
       </section>

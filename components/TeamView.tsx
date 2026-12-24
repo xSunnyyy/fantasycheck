@@ -10,6 +10,7 @@ import { TEAM_COLORS } from "@/lib/teams";
 import type { Depth, Index, TeamSeason } from "@/lib/types";
 import { Names } from "./CoachesView";
 import { Loading, ScoringToggle, Select } from "./Controls";
+import { RelatedNews } from "./News";
 
 const cell = "border-t border-line px-2.5 py-1.5 whitespace-nowrap";
 
@@ -125,6 +126,7 @@ export default function TeamView({ index }: { index: Index }) {
           </div>
         </>
       )}
+      <RelatedNews team={team} />
     </>
   );
 }

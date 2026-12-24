@@ -9,7 +9,7 @@ from pathlib import Path
 import nflreadpy
 import polars as pl
 
-from . import coaches, matchups, movement, sources, teams, transform, validate, weather
+from . import coaches, matchups, movement, news, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -112,11 +112,12 @@ def player_index(ids: list[str], facts: dict, current: dict, bios: dict, roster:
     for player_id in ids:
         bio, spot, fact = bios.get(player_id, {}), roster.get(player_id), facts.get(player_id, {})
         games = [g for g in game_dicts(player_file(player_id, [current])) if g["type"] == "REG"]
+        playing = player_id in current["games"]
         points = {f: round(sum(g[f] for g in games), 2) for f in transform.POINTS}
         out.append({
             "id": player_id, "name": bio["display_name"], "position": bio["position"], "team": spot and spot["team"],
             "status": spot and spot["status"], "prev_team": fact.get("prev_team"),
-            "first": fact.get("first", current["season"]), "last": current["season"] if player_id in current["games"] else fact["last"],
+            "first": fact.get("first", current["season"] if playing else None), "last": current["season"] if playing else fact.get("last"),
             "rookie_season": bio["rookie_season"], "birth_date": bio["birth_date"] and str(bio["birth_date"]),
             "height": bio["height"], "weight": bio["weight"], "college": bio["college_name"],
             "draft_year": bio["draft_year"], "draft_round": bio["draft_round"], "draft_pick": bio["draft_pick"],
@@ -178,7 +179,10 @@ def main() -> None:
             games[player_id] = (game_dicts(old) if old else []) + game_dicts(player_file(player_id, [current]))
         bios = {r["gsis_id"]: r for r in transform.with_position(frames["players"], "gsis_id").to_dicts()}
         roster = {r["gsis_id"]: r for r in frames["rosters"].filter(pl.col("gsis_id").is_not_null()).sort("week").to_dicts()}
-        players = player_index(ids, facts, current, bios, roster)
+        # Players on a depth chart get a page before their first game.
+        chart = matchups.depth_chart(frames["depth"])
+        waiting = sorted({row[2] for rows in chart.values() for row in rows if row[2] in bios} - set(ids))
+        players = player_index(ids + waiting, facts, current, bios, roster)
         trades = movement.trade_index(frames["trades"], frames["players"])
         for s in [*([s["season"] for s in past[1:]] if history else []), season]:  # 2016 has no season before it to compare with
             on_team = {p: r["team"] for p, r in roster.items() if r["status"] not in ("CUT", "RET", "TRD", "TRC", "TRT")} if s == season else None
@@ -189,13 +193,22 @@ def main() -> None:
         output[DATA / "players.json"] = as_table(players)
         output[DATA / "teams" / f"{season}.json"] = current["teams"]
         output[DATA / "unmatched" / f"{season}.json"] = current["unmatched"]
-        output[DATA / "depth.json"] = matchups.depth_chart(frames["depth"])
+        output[DATA / "depth.json"] = chart
         week = matchups.current_week(frames["schedules"])
         previous = {g["id"]: g.get("weather") for g in read_json(DATA / "week.json", {"games": []})["games"]}
         forecast, forecast_error = weather.forecasts(
             frames["schedules"].filter(pl.col("week") == week).to_dicts(), previous, datetime.now(timezone.utc)
         )
         output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
+        tagger = news.Tagger(frames["players"], frames["rosters"], season, {p["id"] for p in players})
+        headlines, unmatched_names = news.build(read_json(DATA / "news.json", {}), tagger, datetime.now(timezone.utc))
+        output[DATA / "news.json"], output[DATA / "unmatched" / "news.json"] = headlines, unmatched_names
+        errors = headlines["feeds"]
+        statuses["news"] = {
+            "id": "news", "label": "News headlines", "season": season, "state": "stale" if all(errors.values()) else "ok",
+            "rows": len(headlines["items"]), "updated": max((i["added"] for i in headlines["items"]), default=None),
+            "error": "every feed failed" if all(errors.values()) else None,
+        }
         by_season = {}
         for s in [*completed, season]:
             path = DATA / "teams" / f"{s}.json"
@@ -211,6 +224,9 @@ def main() -> None:
         }
         output[DATA / "facts.json"] = facts
         validate.check_output(players, current["teams"], index.get("players", 0))
+    else:  # headlines are tagged from the rosters, so they wait too
+        old = [s for s in previous_status["sources"] if s["id"] == "news"]
+        statuses |= {s["id"]: s | {"state": "stale", "error": "waiting for the other sources"} for s in old}
     output[DATA / "status.json"] = {
         "season": season, "sources": list(statuses.values()), "probes": [weather_state],
     }

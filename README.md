@@ -45,7 +45,7 @@ Commits use the repository owner's GitHub no-reply address. To use a different i
 ## Deploy on Vercel
 
 1. In Vercel, choose **Add New > Project** and import this repository. Keep the default settings.
-2. Vercel redeploys on every push to `main`. The schedule above makes at most three data commits a day, against a Hobby limit of 100 deployments.
+2. Vercel redeploys on every push to `main`. The schedule above makes at most three data commits a day, plus up to two from the notes task, against a Hobby limit of 100 deployments.
 3. On the Hobby plan, the project owner must be the author of each commit from a private repo, or the deployment is blocked. See [Vercel's rules](https://vercel.com/docs/deployments/troubleshoot-project-collaboration).
 
 ### Make the site private
@@ -55,6 +55,10 @@ Vercel Authentication is available on Hobby and can cover the production site ([
 1. Open the project's **Settings > Deployment Protection**.
 2. Turn on **Vercel Authentication** and choose **All Deployments**. "Standard Protection" leaves the production domain public.
 3. Open the site in a private window. It should ask you to log in to Vercel.
+
+## Claude notes
+
+Optional. A scheduled task in the Claude desktop app can write short player notes from new headlines, using your Claude plan. Setup steps and the exact prompt are in [docs/claude-notes-task.md](docs/claude-notes-task.md). The site works the same without it.
 
 ## Updating coordinators
 

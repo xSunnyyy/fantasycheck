@@ -4,7 +4,7 @@ export type Table = { columns: string[]; rows: Value[][] };
 
 export type Player = {
   id: string; name: string; position: string; team: string | null; status: string | null; prev_team: string | null;
-  first: number; last: number; rookie_season: number | null; birth_date: string | null; height: number | null; weight: number | null;
+  first: number | null; last: number | null; rookie_season: number | null; birth_date: string | null; height: number | null; weight: number | null;
   college: string | null; draft_year: number | null; draft_round: number | null; draft_pick: number | null;
   games: number; std: number; half: number; ppr: number; snap_pct: number | null; target_share: number | null;
 };
@@ -48,7 +48,7 @@ export type Source = {
 export type Status = { season: number; sources: Source[]; probes: { id: string; label: string; state: string; error: string | null }[] };
 export type Coverage = {
   measured: string; seasons: number[]; rows: Record<string, Record<string, number | null>>;
-  fields: Record<string, Record<string, number>>; feeds: Record<string, number | null>;
+  fields: Record<string, Record<string, number>>;
 };
 
 export const toRows = <T = Row>(columns: string[], rows: Value[][]): T[] =>

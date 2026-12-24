@@ -1,9 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
 
-from pipeline import build, coaches, matchups, movement, sources, teams, transform, validate, weather
+from pipeline import build, coaches, matchups, movement, news, notes, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -239,3 +239,95 @@ def test_weather_outage_leaves_gaps_and_keeps_last_forecast(monkeypatch):
     g = {"game_id": "g", "home_score": None, "roof": "outdoors", "stadium_id": "GNB00", "gameday": "2025-12-07", "gametime": "13:00"}
     now = datetime(2025, 12, 5, tzinfo=timezone.utc)
     assert weather.forecasts([g], {"g": {"temp": 30}}, now) == ({"g": {"temp": 30}}, "ConnectionError")
+
+
+NOW = datetime(2026, 12, 24, 20, 0, tzinfo=timezone.utc)
+
+
+def tagger():
+    names = [
+        ("a", "Justin Jefferson", "WR", "MIN"), ("b", "Justin Jefferson", "LB", "CLE"), ("c", "Saquon Barkley", "RB", "PHI"),
+        ("d", "Chase Brown", "RB", "CIN"), ("e", "D.J. Moore", "WR", "BUF"),
+    ]
+    players = pl.DataFrame([{"gsis_id": i, "display_name": n, "position": p, "latest_team": t, "last_season": 2026} for i, n, p, t in names])
+    rosters = pl.DataFrame([
+        {"gsis_id": i, "full_name": n, "football_name": n.split()[0], "last_name": n.split()[1], "position": p, "team": t, "rotowire_id": f"10{i}"}
+        for i, n, p, t in names
+    ])
+    return news.Tagger(players, rosters, 2026, {"a", "c", "d", "e"})
+
+
+def headline(title, context="", source="ESPN", link="https://x.com/story", hours=1):
+    return {"title": title, "link": link, "source": source, "time": NOW - timedelta(hours=hours), "context": f"{title} . {context}"}
+
+
+@pytest.mark.parametrize("title, context, expected", [
+    ("Vikings expect Justin Jefferson to play", "", ["a"]),
+    ("Browns waive LB Justin Jefferson", "", []),  # the linebacker, who has no page here
+    ("Justin Jefferson is happy", "", []),  # a name alone is never enough
+    ("Eagles place Saquon on IR", "Saquon Barkley is out for the season.", ["c"]),
+    ("Eagles look ahead", "Saquon Barkley is out for the season.", []),  # not what the headline is about
+    ("Chase Brown's ankle: Bengals optimistic", "", ["d"]),
+    ("WR DJ Moore limited", "", ["e"]),
+])
+def test_headlines_need_a_second_signal(title, context, expected):
+    assert tagger().players(headline(title, context))[0] == expected
+
+
+def test_rotowire_headlines_join_on_id():
+    item = headline("Justin Jefferson: Full practice", source="RotoWire", link="https://www.rotowire.com/football/player/justin-jefferson-10a")
+    assert tagger().players(item) == (["a"], [])
+
+
+def test_feed_parsing():
+    feed = b"""<rss><channel><item><title>Bears&amp;#39; win</title><link>https://x.com//a</link><pubDate>Thu, 24 Dec 2026 12:33:00 PM PST</pubDate></item>
+    <item><title>Bad link</title><link>javascript:alert(1)</link><pubDate>Thu, 24 Dec 2026 20:00:00 GMT</pubDate></item>
+    <item><title>No time</title><link>https://x.com/b</link></item></channel></rss>"""
+    (item,) = news.parse_feed("ESPN", feed)
+    assert (item["title"], item["link"], news.stamp(item["time"])) == ("Bears' win", "https://x.com/a", "2026-12-24T20:33Z")
+    assert news.stamp(news.parse_time("Thu, 24 Dec 2026 12:05:00 AM EST")) == "2026-12-24T05:05Z"
+
+
+def test_headlines_merge():
+    old = {"items": [
+        {"title": "Kept", "link": "https://x.com/1", "source": "ESPN", "time": "2026-12-23T00:00Z", "type": "Other", "players": [], "teams": [], "added": "2026-12-23T01:00Z"},
+        {"title": "Expired", "link": "https://x.com/2", "source": "ESPN", "time": "2026-12-01T00:00Z", "type": "Other", "players": [], "teams": [], "added": "2026-12-01T01:00Z"},
+    ]}
+    feeds = {
+        "ESPN": ([], "Timeout"),  # a failed feed keeps its old headlines
+        "CBS Sports": ([headline("Kept, now updated", link="https://x.com/1"), headline("Bears win", link="https://x.com/3")], None),
+        "Yahoo Sports": ([headline("Bears Win", link="https://x.com/4")], None),  # a reprint
+    }
+    out, _ = news.merge(old, feeds, tagger(), NOW)
+    assert {i["title"]: i["added"] for i in out["items"]} == {"Kept, now updated": "2026-12-23T01:00Z", "Bears win": "2026-12-24T20:00Z"}
+    assert set(out["items"][0]) == {"title", "link", "source", "time", "type", "players", "teams", "added"}
+
+
+NOTE = {
+    "player_id": "a", "summary": "Practised fully on Thursday, so his usual role looks safe for Sunday.", "impact": "up", "confidence": "medium",
+    "sources": ["https://x.com/1"], "created_at": "2026-12-24T19:55Z", "expires_at": "2026-12-28T06:00Z",
+}
+
+
+@pytest.mark.parametrize("change, message", [
+    ({}, None),
+    ({"player_id": "zz"}, "not in players.json"),
+    ({"impact": "big"}, "impact"),
+    ({"summary": "See https://evil.example for the full story on this player."}, "plain text"),
+    ({"summary": "Reported that Star receiver returns to full practice ahead of Sunday today."}, "original words"),
+    ({"sources": ["https://evil.example/"]}, "from news.json"),
+    ({"sources": ["javascript:alert(1)"]}, "https://"),
+    ({"expires_at": "2027-02-01T00:00Z"}, "within"),
+    ({"created_at": "2026-12-25T19:55Z"}, "future"),
+    ({"extra": 1}, "fields"),
+])
+def test_notes_validator(change, message):
+    headlines = [{"link": "https://x.com/1", "title": "Star receiver returns to full practice ahead of Sunday"}]
+    found = notes.problems({"read_through": None, "notes": [NOTE | change]}, [], headlines, {"a"}, NOW)
+    assert (not found) if message is None else message in " ".join(found)
+
+
+def test_published_notes_outlive_their_headlines():
+    data = {"read_through": None, "notes": [NOTE]}
+    assert notes.problems(data, [NOTE], [], {"a"}, NOW + timedelta(days=3)) == []
+    assert "already has a note" in " ".join(notes.problems({"read_through": None, "notes": [NOTE, NOTE]}, [NOTE], [], {"a"}, NOW))

@@ -41,7 +41,7 @@ export type PlayerData = { player: Player; seasons: Record<string, Row[]>; cover
 /** One player's completed seasons plus the live one, merged. */
 export async function loadPlayer(player: Player, season: number): Promise<PlayerData> {
   const files = await Promise.all([
-    ...(player.first < season ? [getJson<PlayerFile>(`players/${player.id}/history.json`)] : []),
+    ...(player.first !== null && player.first < season ? [getJson<PlayerFile>(`players/${player.id}/history.json`)] : []),
     ...(player.last === season ? [getJson<PlayerFile>(`players/${player.id}/current.json`)] : []),
   ]);
   return {

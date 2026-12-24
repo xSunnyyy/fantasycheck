@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import PlayerSearch from "./PlayerSearch";
 import ThemeToggle from "./ThemeToggle";
 
-const PAGES = [["/", "Home"], ["/players", "Players"], ["/compare", "Compare"], ["/matchups", "Matchups"], ["/teams", "Teams"], ["/coaches", "Coaches"], ["/movement", "Movement"], ["/status", "Data status"]];
+const PAGES = [["/", "Home"], ["/players", "Players"], ["/compare", "Compare"], ["/matchups", "Matchups"], ["/teams", "Teams"], ["/coaches", "Coaches"], ["/movement", "Movement"], ["/news", "News"], ["/status", "Data status"]];
 
 export default function Header() {
   const path = usePathname();

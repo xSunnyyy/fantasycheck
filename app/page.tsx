@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { NewsList } from "@/components/News";
 import Team from "@/components/Team";
 import Updated from "@/components/Updated";
-import { getWeek } from "@/lib/data";
+import { getNews, getPlayers, getWeek } from "@/lib/data";
 import { formatKickoff, formatSpread } from "@/lib/types";
 
 const FANTASY = ["QB", "RB", "FB", "WR", "TE", "K"];
@@ -11,12 +12,14 @@ export default function Home() {
   const major = Object.entries(injuries)
     .flatMap(([team, list]) => list.map((i) => ({ ...i, team })))
     .filter((i) => FANTASY.includes(i.position) && (i.status === "Out" || i.status === "Doubtful"));
+  // Only headlines tied to a player, so the list is about availability and roles rather than betting or features.
+  const latest = getNews().items.filter((i) => i.players.length && ["Injury", "Roster move", "Coaching"].includes(i.type)).slice(0, 8);
   const cell = "border-t border-line px-2.5 py-2 whitespace-nowrap";
   return (
     <>
       <div className="grid gap-2">
         <h1>{season} season, week {week}</h1>
-        <Updated ids={["schedules", "injuries", "stats"]} />
+        <Updated ids={["schedules", "injuries", "stats", "news"]} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -42,6 +45,7 @@ export default function Home() {
             </table>
           </div>
         </section>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <section className="grid gap-2">
           <h2>Fantasy players out or doubtful</h2>
           <p className="text-sm text-muted">From this week’s official reports. Teams that haven’t filed a final report yet aren’t listed.</p>
@@ -56,6 +60,12 @@ export default function Home() {
             </ul>
           )}
         </section>
+        <section className="grid gap-2">
+          <h2>Latest player news</h2>
+          <NewsList items={latest} players={getPlayers(new Set(latest.flatMap((i) => i.players)))} limit={8} />
+          <Link className="link justify-self-start" href="/news">All news</Link>
+        </section>
+        </div>
       </div>
     </>
   );

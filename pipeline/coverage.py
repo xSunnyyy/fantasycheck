@@ -2,7 +2,6 @@
 
 Slow (about 1 GB of downloads), so it runs by hand rather than daily.
 """
-import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,18 +12,6 @@ import polars as pl
 import requests
 
 FIRST = 2016
-FEEDS = {
-    "ESPN": "https://www.espn.com/espn/rss/nfl/news",
-    "CBS Sports": "https://www.cbssports.com/rss/headlines/nfl/",
-    "Yahoo Sports": "https://sports.yahoo.com/nfl/rss/",
-    "ProFootballTalk": "https://profootballtalk.nbcsports.com/feed/",
-    "RotoWire": "https://www.rotowire.com/rss/news.php?sport=NFL",
-    "Pro Football Rumors": "https://www.profootballrumors.com/feed",
-    "NFL Trade Rumors": "https://nfltraderumors.co/feed/",
-    "RotoBaller": "https://www.rotoballer.com/feed",
-    "The Athletic": "https://www.nytimes.com/athletic/rss/nfl/",
-    "SB Nation": "https://www.sbnation.com/rss/nfl/index.xml",
-}
 BY_SEASON = {
     "Play-by-play": nfl.load_pbp, "Weekly player stats": nfl.load_player_stats, "Weekly rosters": nfl.load_rosters_weekly,
     "Snap counts": nfl.load_snap_counts, "Depth charts": nfl.load_depth_charts, "Injury reports": nfl.load_injuries,
@@ -64,12 +51,6 @@ def adp_count(season: int) -> int:
     return len(r.json().get("players", []))
 
 
-def feed_items(url: str) -> int:
-    r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 (compatible; rss-reader)"})
-    r.raise_for_status()
-    return len(re.findall(r"<(?:item|entry)[ >]", r.text))
-
-
 def main() -> None:
     season = nfl.get_current_season()
     seasons = list(range(FIRST, season + 1))
@@ -105,10 +86,10 @@ def main() -> None:
 
     output = {
         "measured": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seasons": seasons,
-        "rows": rows, "fields": fields, "feeds": {name: attempt(feed_items, url) for name, url in FEEDS.items()},
+        "rows": rows, "fields": fields,
     }
     build.write_if_changed(build.DATA / "coverage.json", output)
-    print(f"Measured {len(rows)} sources, {len(fields)} fields, {len(FEEDS)} feeds")
+    print(f"Measured {len(rows)} sources, {len(fields)} fields")
 
 
 if __name__ == "__main__":

@@ -4,13 +4,13 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Status
 
-- Phases 1 (foundation), 2 (core research, all seasons from 2016) and 3 (coaches, movement, weather): built.
-- Next, Phase 4: news and Claude notes. Then 5 ratings, 6 My Team.
+- Phases 1 (foundation), 2 (core research, all seasons from 2016), 3 (coaches, movement, weather) and 4 (news, Claude notes): built.
+- Next, Phase 5: ratings. Then 6 My Team.
 
 ## Architecture
 
 - `pipeline/` (Python, Polars) -> `public/data/*.json` -> static Next.js export (`app/`, `components/`, `lib/`).
-- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `teams.py` derives tendencies and man/zone splits, `matchups.py` builds the current week, `coaches.py` merges coaches, `movement.py` finds team changes and vacated work, `weather.py` calls Open-Meteo, `build.py` runs it all, `coverage.py` measures sources by hand.
+- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `teams.py` derives tendencies and man/zone splits, `matchups.py` builds the current week, `coaches.py` merges coaches, `movement.py` finds team changes and vacated work, `weather.py` calls Open-Meteo, `news.py` reads and tags RSS headlines, `build.py` runs it all, `coverage.py` measures sources by hand.
 - `players/{gsis_id}/history.json` holds completed seasons and is not rewritten on daily runs. `current.json` holds the live season. Game rows are arrays that match `columns`.
 - `players.json` is the searchable index, `teams/{season}.json` holds all 32 teams, `week.json` the current matchups, `depth.json` the latest depth charts. `facts.json` carries what daily runs need from past seasons.
 - `pipeline/reference/coordinators.csv` is edited by hand: OC, DC, plus OPC and DPC for play-callers without the title, and HC rows that correct the schedule. Every row needs a source. Blank means no source supports a value. After editing, update `CHECKED` in `coaches.py`.
@@ -18,12 +18,15 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - When a new season starts, the next run rebuilds history by itself.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
-- Claude notes (Phase 4) will live in `public/data/notes/`. The pipeline must never touch that folder, and the notes task must touch nothing else.
+- `news.json` keeps 14 days of headlines with tags and the time each was first seen. A player tag needs a RotoWire ID, or a full name plus the player's team or position. Names that fail go to `unmatched/news.json`.
+- Claude notes live in `public/data/notes/notes.json`, one per player. The pipeline must never touch that folder, and the notes task must touch nothing else.
+- `pipeline/notes.py` (standard library only) lists new headlines, validates notes and does the git work for the desktop task in `docs/claude-notes-task.md`. If a command or rule changes, update that prompt too.
+- Players on a current depth chart who have never played are in `players.json` with a null `first` and `last` and no stats files.
 
 ## Commands
 
 - Site: `npm ci`, `npm run dev`, `npm run build`
-- Pipeline: `python -m pytest -q pipeline`, `python -m pipeline.build [--history]`, `python -m pipeline.coverage`
+- Pipeline: `python -m pytest -q pipeline`, `python -m pipeline.build [--history]`, `python -m pipeline.coverage`, `python -m pipeline.notes start|find|check|publish`
 
 ## Hard rules
 

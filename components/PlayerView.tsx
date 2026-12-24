@@ -8,6 +8,7 @@ import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
 import { Loading, ScoringToggle, Select } from "./Controls";
+import { RelatedNews } from "./News";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
 
@@ -174,8 +175,9 @@ export default function PlayerView({ index }: { index: Index }) {
         </dl>
         <Link className="link mt-2 justify-self-start" href={`/compare?ids=${player.id}`}>Compare with other players</Link>
       </div>
+      <RelatedNews player={player.id} />
       <ScoringToggle />
-      {!data ? <Loading failed={failed} what="stats" /> : (
+      {!data ? <Loading failed={failed} what="stats" /> : years.length === 0 ? <p>No NFL games with an offensive snap or a recorded stat yet.</p> : (
         <>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h2>Season totals</h2>

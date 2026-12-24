@@ -15,7 +15,7 @@ export default function PlayerSearch({ label, onPick, exclude = [] }: { label: s
   const query = plain(text.trim());
   const matches = !query || !data ? [] : data
     .filter((p) => !exclude.includes(p.id) && plain(p.name).includes(query))
-    .sort((a, b) => Number(!!b.team) - Number(!!a.team) || b.half - a.half || b.last - a.last)
+    .sort((a, b) => Number(!!b.team) - Number(!!a.team) || b.half - a.half || (b.last ?? 0) - (a.last ?? 0))
     .slice(0, 8);
   const pick = (p: Player) => { setText(""); setActive(0); onPick(p); };
 
