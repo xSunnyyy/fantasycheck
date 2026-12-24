@@ -135,6 +135,12 @@ def test_current_week_moves_on_only_when_every_game_is_final():
     assert matchups.current_week(schedule.with_columns(home_score=pl.lit(3))) == 2
 
 
+def test_bye_weeks():
+    games = [(1, "A", "B"), (1, "C", "D"), (2, "A", "C"), (3, "B", "C"), (3, "D", "A"), (4, "A", "B"), (4, "C", "D")]
+    schedule = pl.DataFrame([{"week": w, "home_team": h, "away_team": a, "game_type": "REG"} for w, h, a in games] + [{"week": 5, "home_team": "A", "away_team": "B", "game_type": "WC"}])
+    assert matchups.bye_weeks(schedule) == {"B": 2, "D": 2}
+
+
 def test_output_checks():
     good = [{"team": f"T{i}", "off_success_rate": 0.4} for i in range(32)]
     validate.check_output([{"id": "a"}], good, 1)

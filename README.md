@@ -13,6 +13,8 @@ npm run dev
 
 Then open http://localhost:3000. `npm run build` writes the finished static site to `out/`.
 
+`npm test` checks the My Team rules. Your team is saved only in your browser, so use Export on that page to back it up.
+
 ## Refresh the data
 
 You need Python 3.13.

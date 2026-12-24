@@ -1,4 +1,5 @@
 "use client";
+import { ROSTER_STATUS } from "@/lib/teams";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -30,10 +31,6 @@ const SPLITS: Record<string, { label: string; group: (g: Row) => string }> = {
   wind: { label: "Wind", group: (g) => indoors(g) ? "Indoors" : g.wind === null ? missing : Number(g.wind) >= 15 ? "15 mph and up" : "Under 15 mph" },
 };
 
-const STATUS: Record<string, string> = {
-  ACT: "Active roster", INA: "Inactive", RES: "Reserve list (injured or other)", DEV: "Practice squad", PUP: "Physically unable to perform",
-  SUS: "Suspended", RSN: "Reserve list (non-football)", NWT: "Not with team", EXE: "Exempt list", CUT: "Released", RET: "Retired",
-};
 const SNAPS: Column[] = [{ key: "snaps", label: "Snaps", title: "Offensive snaps" }, { key: "snap_pct", label: "Snap %", format: "percent" }];
 
 const weather = (g: Row) => indoors(g) ? "Indoors" : g.temp === null ? missing : `${g.temp}°F${g.wind === null ? "" : `, ${g.wind} mph`}${g.weather_est ? " (Estimate)" : ""}`;
@@ -191,7 +188,7 @@ export default function PlayerView({ index }: { index: Index }) {
   const season = chosen && years.includes(chosen) ? chosen : years[0];
   const points: Column = { key: format, label: "Points", title: `${FORMATS[format]} fantasy points`, format: "decimal" };
   const facts: [string, React.ReactNode][] = [
-    ["Position", player.position], ["Team", <Team key="t" team={player.team} link />], ["Roster status", player.team ? STATUS[player.status ?? ""] ?? "Not available" : "Not on a roster"], ["Born", player.birth_date ?? missing],
+    ["Position", player.position], ["Team", <Team key="t" team={player.team} link />], ["Roster status", player.team ? ROSTER_STATUS[player.status ?? ""] ?? "Not available" : "Not on a roster"], ["Born", player.birth_date ?? missing],
     ["Height", height(player.height)], ["Weight", player.weight ? `${player.weight} lb` : missing], ["College", player.college ?? missing],
     ["First season", player.rookie_season ?? missing],
     ["Drafted", player.draft_year ? `${player.draft_year}, round ${player.draft_round}, pick ${player.draft_pick}` : "No draft record"],

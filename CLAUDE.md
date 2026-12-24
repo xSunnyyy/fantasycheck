@@ -4,8 +4,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Status
 
-- Phases 1 (foundation), 2 (core research, all seasons from 2016), 3 (coaches, movement, weather) and 4 (news, Claude notes) and 5 (ratings, backtests, draft board): built.
-- Next, Phase 6: My Team.
+- Phases 1 (foundation), 2 (core research, all seasons from 2016), 3 (coaches, movement, weather) and 4 (news, Claude notes), 5 (ratings, backtests, draft board) and 6 (My Team): built. All planned phases are done.
 
 ## Architecture
 
@@ -19,6 +18,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - `ratings.py` computes every weekly input in `Panel.features`, which the backtest and live ratings share and which reads only earlier weeks. `draft.py` does the same for a season. `backtest.py` runs the walk-forward tests, picks inputs, fits weights and writes `model.json` and the live season's `draft.json`.
 - Daily runs only apply `model.json` to write `ratings.json`. The backtest reruns when history is rebuilt (each new season), or by hand after changing an input. Once every game is played, daily runs build next season's board.
 - `ratings.json` keeps last week's projections in `before` for the change column.
+- My Team is saved in the browser under `my-team`, never on a server. Its rules (lineup, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
 - `news.json` keeps 14 days of headlines with tags and the time each was first seen. A player tag needs a RotoWire ID, or a full name plus the player's team or position. Names that fail go to `unmatched/news.json`.
@@ -28,7 +28,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Commands
 
-- Site: `npm ci`, `npm run dev`, `npm run build`
+- Site: `npm ci`, `npm run dev`, `npm run build`, `npm test`
 - Pipeline: `python -m pytest -q pipeline`, `python -m pipeline.build [--history]`, `python -m pipeline.coverage`, `python -m pipeline.backtest` (about a minute), `python -m pipeline.notes start|find|check|publish`
 
 ## Hard rules

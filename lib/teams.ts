@@ -4,3 +4,8 @@ export const TEAM_COLORS: Record<string, string> = {
   LA: "#003594", LAC: "#007BC7", LV: "#000000", MIA: "#008E97", MIN: "#4F2683", NE: "#002244", NO: "#D3BC8D", NYG: "#0B2265",
   NYJ: "#003F2D", PHI: "#004C54", PIT: "#000000", SEA: "#002244", SF: "#AA0000", TB: "#A71930", TEN: "#4495D2", WAS: "#5A1414",
 };
+
+export const ROSTER_STATUS: Record<string, string> = {
+  ACT: "Active roster", INA: "Inactive", RES: "Reserve list (injured or other)", DEV: "Practice squad", PUP: "Physically unable to perform",
+  SUS: "Suspended", RSN: "Reserve list (non-football)", NWT: "Not with team", EXE: "Exempt list", CUT: "Released", RET: "Retired",
+};

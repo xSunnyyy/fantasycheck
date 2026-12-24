@@ -25,7 +25,7 @@ export type Game = {
   home_players: MatchupPlayer[]; away_players: MatchupPlayer[];
 };
 export type Injury = { id: string; name: string; position: string; injury: string | null; status: string | null; practice: string | null };
-export type Week = { season: number; week: number; games: Game[]; injuries: Record<string, Injury[]> };
+export type Week = { season: number; week: number; games: Game[]; injuries: Record<string, Injury[]>; byes: Record<string, number> };
 export type TeamSeason = {
   team: string; record: [number, number, number]; head_coaches: [string, number, number][];
   target_split: Record<string, number>; allowed: Record<string, Points>; scored: Record<string, Points>;
