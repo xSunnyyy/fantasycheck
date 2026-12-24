@@ -133,6 +133,31 @@ def props_test(position: str, rows: dict[int, list], points: dict[str, dict], ex
     }
 
 
+def touchdown_test(rows: dict[int, list], tested: list[int], judged: int) -> dict:
+    """Chance of a rushing or receiving touchdown against simple scoring rates. Miss is the Brier score, and order is how often a scorer was given a higher chance than a non-scorer."""
+    labels = {"td_season": "Share of games with a TD, this season", "td_games": "Share of games with a TD, weighted"}
+    tests, said, did = defaultdict(list), [], []
+    for s in tested:
+        fitted = ratings.fit_chance([r for y in rows if y < s for r in rows[y]])
+        here = [r for r in rows[s] if r["rank"] < judged]
+        scored = np.array([r["scored"] for r in here])
+        for name in ("model", *labels):
+            p = ratings.chance(fitted, here) if name == "model" else np.array([r[name] for r in here])
+            above = np.sign(p[scored == 1][:, None] - p[scored == 0][None, :]).mean() / 2 + 0.5
+            tests[name].append((((p - scored) ** 2).mean(), above))
+            if name == "model":
+                said.append(p)
+                did.append(scored)
+    use, table = verdict(tests, labels)
+    for t, name in zip(table, tests):
+        t["miss"] = round(float(np.mean([m for m, _ in tests[name]])), 3)
+    said, did = np.concatenate(said), np.concatenate(did)
+    return {
+        "use": use, "used": labels.get(use, "Model"), "tests": table, "seasons": [tested[0], tested[-1]], "fit": ratings.fit_chance([r for s in rows for r in rows[s]]),
+        "calibration": [[round(float(said[i].mean()), 2), round(float(did[i].mean()), 2)] for i in np.array_split(np.argsort(said), 5)],
+    }
+
+
 def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> dict:
     by = defaultdict(list)
     for r in rows:
@@ -165,7 +190,7 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
         pool = [r for s in tested for r in by[s]]
         flat = {s: ((b := np.array([r[f"{use}_{s}"] for r in pool])), np.array([r[f"y_{s}"] for r in pool]) - b) for s in FORMATS}
     return {
-        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged, "props": props,
+        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged, "props": props, "touchdowns": touchdown_test(by, tested, judged),
         "seasons": [tested[0], tested[-1]], "inside": inside(*flat["half"]),
         "expert": dict(zip(("model", "expert", "season_avg"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
         "fits": {s: ratings.fit(rows, ratings.columns(groups, s), f"y_{s}") for s in FORMATS},
@@ -357,7 +382,7 @@ def main() -> None:
     for (position, key), pool in sorted(pools.items()):
         for rank, (_, p, g) in enumerate(sorted(pool, key=lambda r: (-r[0], r[1]))[:POOL[position]]):
             f = panel.features(p, key, g["team"], starter[*key, g["team"]], None, sky[*key, g["team"]])
-            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank, "lines": lines.get((*key, p))} | {f"y_{s}": g[s] for s in FORMATS})
+            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank, "lines": lines.get((*key, p)), "scored": float(ratings.touchdowns(g) > 0)} | {f"y_{s}": g[s] for s in FORMATS})
 
     # Kickers and defenses.
     results: dict[str, dict] = {"K": defaultdict(list), "DST": defaultdict(list)}

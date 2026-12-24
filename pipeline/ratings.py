@@ -63,6 +63,10 @@ def opportunities(game: dict, position: str) -> float:
     return (game["carries"] or 0) + (game["targets"] or 0)
 
 
+def touchdowns(game: dict) -> int:
+    return (game["rushing_tds"] or 0) + (game["receiving_tds"] or 0)
+
+
 def average(values, weights) -> float:
     return float(np.dot(values, weights) / np.sum(weights))
 
@@ -130,6 +134,7 @@ class Panel:
                 "points": [mean(lambda g: g[f]) for f in FORMATS], "work": work, "snaps": mean(lambda g: g["snap_pct"]),
                 "red": mean(lambda g: (g["rz_carries"] or 0) + (g[red] or 0)), "air": mean(lambda g: g["air_yards_share"] or 0),
                 "ypo": mean(lambda g: sum(g[c] or 0 for c in YARDS.get(position, CATCHING[0]))) / work,
+                "scored": mean(lambda g: float(touchdowns(g) > 0)), "chances": mean(lambda g: (g["rz_carries"] or 0) + (g["rz_targets"] or 0)),
                 "tpo": mean(lambda g: sum(g[c] or 0 for c in SCORES.get(position, CATCHING[1]))) / work,
             }
         return self.priors[position, season]
@@ -195,6 +200,11 @@ class Panel:
         scores = float(np.dot([sum(g[c] or 0 for c in SCORES.get(position, CATCHING[1])) for g in past], slow))
         f["yards_per_opportunity"] = (yards + scale * prior["ypo"]) / (tries + scale)
         f["touchdown_rate"] = (scores + scale * prior["tpo"]) / (tries + scale)
+        # Touchdowns run or caught. A quarterback's red-zone passes are left out.
+        scored = [float(touchdowns(g) > 0) for g in past]
+        f["td_games"] = blend(scored, slow, prior["scored"])
+        f["td_season"] = blend([float(touchdowns(g) > 0) for g in this_year], np.ones(len(this_year)), prior["scored"])
+        f["td_chances"] = blend([(g["rz_carries"] or 0) + (g["rz_targets"] or 0) for g in past], w, prior["chances"])
         for i, name in enumerate(FORMATS):
             f[f"opponent_allowed_{name}"] = float(self.opponent(line["opp"], position, key)[i])
         f["implied_points"] = (line["implied"] if line["implied"] is not None else 22.5) - 22.5
@@ -258,6 +268,28 @@ def ranges(points: np.ndarray, errors: np.ndarray) -> dict:
         "at": [float(points[i].mean()) for i in order],
         "low": [float(np.quantile(errors[i], 0.2)) for i in order], "high": [float(np.quantile(errors[i], 0.8)) for i in order],
     }
+
+
+# Chance of a rushing or receiving touchdown.
+TD_INPUTS = ["td_games", "td_chances", "implied_points", "opportunity", "snap_share", "touchdown_rate"]
+
+
+def fit_chance(rows: list[dict]) -> dict:
+    """Logistic regression on standardized inputs, with the same penalty as the points model."""
+    x, y = matrix(rows, TD_INPUTS), np.array([r["scored"] for r in rows], float)
+    center, scale = x.mean(0), x.std(0)
+    scale[scale < 1e-9] = 1.0
+    z = np.column_stack([np.ones(len(x)), (x - center) / scale])
+    penalty = np.diag([0.0] + [RIDGE] * len(TD_INPUTS))
+    weights = np.zeros(z.shape[1])
+    for _ in range(12):
+        p = 1 / (1 + np.exp(-z @ weights))
+        weights += np.linalg.solve((z * (p * (1 - p))[:, None]).T @ z + penalty, z.T @ (y - p) - penalty @ weights)
+    return {"center": center.tolist(), "slope": (weights[1:] / scale).tolist(), "base": float(weights[0])}
+
+
+def chance(model: dict, rows: list[dict]) -> np.ndarray:
+    return 1 / (1 + np.exp(-(model["base"] + (matrix(rows, TD_INPUTS) - np.array(model["center"])) @ np.array(model["slope"]))))
 
 
 # Player props. Fantasy points for the lines a book posts; touchdowns are not covered for RB, WR and TE.
@@ -428,14 +460,14 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
 
     lines = {p: {k: v[1] for k, v in stats.items()} for p, stats in (props or {}).items()}
 
-    def add(position, player_id, name, team, f, points, spreads, why):
+    def add(position, player_id, name, team, f, points, spreads, why, td=None):
         lows, highs = zip(*(low_high(s, v) for s, v in zip(spreads, points)))
         r1 = lambda values: [round(float(v), 1) for v in values]
         rows.append({
             "id": player_id, "name": name, "position": position, "team": team, "opp": panel.lines[*key, team]["opp"],
             "home": panel.lines[*key, team]["home"], "status": "Out" if player_id in out else f"Plays if {panel.players[backups[player_id]]['name']} sits" if player_id in backups else report.get(player_id),
             "points": r1(points), "low": r1(lows), "high": r1(highs), "games": f["games_before"], "reasons": why,
-            **({"lines": lines[player_id]} if player_id in lines else {}),
+            **({"lines": lines[player_id]} if player_id in lines else {}), **({} if td is None else {"td": round(td, 2)}),
         })
 
     for player_id, spot in roster.items():
@@ -457,7 +489,8 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             if abs(shift[1]) >= 0.2:
                 listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
                 why = sorted([*why, [round(shift[1], 1), f"DraftKings lines: {listed}"]], key=lambda r: -abs(r[0]))
-        add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why)
+        t = m["touchdowns"]
+        add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why, float(chance(t["fit"], [f])[0]) if t["use"] == "model" else f[t["use"]])
 
     defenses = defense_points(frames["team_stats"])
     kicks = {p: [((g["season"], g["week"]), g["std"]) for g in d["games"]] for p, d in panel.players.items() if d["position"] == "K"}

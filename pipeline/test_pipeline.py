@@ -384,6 +384,22 @@ def test_projections_learn_and_ranges_contain():
     assert low < 50 < high and ratings.low_high(spread, 1.0)[0] == 0
 
 
+def test_touchdown_chance_is_calibrated_and_ignores_later_seasons():
+    rng = np.random.default_rng(5)
+
+    def season(year, sign=1):
+        x = rng.normal(0, 1, 800)
+        said = 1 / (1 + np.exp(-(sign * x - 1)))
+        return [dict.fromkeys(ratings.TD_INPUTS, 0.0) | {"td_chances": v, "td_games": 0.3, "td_season": 0.3, "season": year, "rank": 0, "scored": float(rng.random() < p)} for v, p in zip(x, said)]
+
+    rows = {y: season(y) for y in (2023, 2024, 2025)}
+    first = backtest.touchdown_test(rows, [2024, 2025], 1)
+    assert first["use"] == "model" and all(abs(said - did) < 0.08 for said, did in first["calibration"])
+    later = backtest.touchdown_test(rows | {2026: season(2026, -1)}, [2024, 2025], 1)
+    assert later["tests"] == first["tests"] and later["calibration"] == first["calibration"]
+    assert 0 < ratings.chance(first["fit"], [rows[2023][0]])[0] < 1
+
+
 def test_the_model_is_used_only_when_it_wins_on_both_measures():
     labels = {"a": "A", "b": "B"}
     assert backtest.verdict({"model": [(5.0, 0.4)], "a": [(5.5, 0.3)], "b": [(5.2, 0.35)]}, labels)[0] == "model"

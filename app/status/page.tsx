@@ -1,5 +1,6 @@
 import { getCoaches, getCoverage, getIndex, getModel, getNews, getStatus, getUnmatched, getUnmatchedNews, getWeather } from "@/lib/data";
 import type { Coach } from "@/lib/coaches";
+import { percent } from "@/lib/ratings";
 import type { PositionModel } from "@/lib/ratings";
 import { formatDay, formatTime, toRows, type Value } from "@/lib/types";
 
@@ -37,12 +38,12 @@ function Grid({ caption, seasons, data, suffix = "" }: {
 
 const words = (groups: string[] | undefined) => (groups?.length ? groups.map((g) => g.replaceAll("_", " ")).join(", ") : "none");
 
-function Tests({ caption, models, digits }: { caption: string; models: Record<string, PositionModel>; digits: number }) {
+function Tests({ caption, models, digits, miss = "Average miss" }: { caption: string; models: Record<string, Pick<PositionModel, "tests" | "seasons" | "used">>; digits: number; miss?: string }) {
   return (
     <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-band text-left"><tr>{["Position", "Method", "Average miss", "Order", "Used"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
+        <thead className="bg-band text-left"><tr>{["Position", "Method", miss, "Order", "Used"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
         {Object.entries(models).map(([position, m]) => (
           <tbody key={position} className="border-t-2 border-line">
             {m.tests.map((t, i) => (
@@ -178,6 +179,19 @@ export default function StatusPage() {
           <li>This rests on fewer seasons than the main tests. Lines are stored from 2024, and none are available for weeks 14 to 18 of 2025.</li>
           <li>Tests use each player’s opening line, so nothing from the game can leak in. Live ratings use the latest line, and a player without one keeps the model’s number.</li>
           <li>Lines come from DraftKings through ESPN’s public but undocumented odds data. If it stops working, the ratings fall back to the model alone.</li>
+        </ul>
+        <h3 className="font-bold">Touchdown chance</h3>
+        <p className="max-w-[75ch]">
+          The chance that a player runs or catches a touchdown, if he plays. Passing touchdowns don’t count. It uses how often he has scored, his red-zone carries and targets, his workload and snaps, and the points betting lines expect from his team.
+          Error is the Brier score, lower is better. Order here is how often a player who scored had been given a higher chance than one who didn’t, so 0.5 is no better than chance.
+        </p>
+        <Tests caption="Touchdown chance tests" digits={3} miss="Error" models={Object.fromEntries(Object.entries(model.weekly).flatMap(([q, m]) => m.touchdowns ? [[q, m.touchdowns]] : []))} />
+        <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
+          {Object.entries(model.weekly).filter(([, m]) => m.touchdowns).map(([q, m]) => (
+            <li key={q}><strong>{q}</strong>, from the least to the most likely fifth: {m.touchdowns!.calibration.map(([said, did]) => `said ${percent(said)}, scored ${percent(did)}`).join("; ")}.</li>
+          ))}
+          <li>No sportsbook touchdown odds are used, because no free source was found that allows it without a key. DraftKings yardage lines were tried as an input and barely helped, so they are left out.</li>
+          <li>It is shown on its own and does not change the projected points, which already allow for touchdowns.</li>
         </ul>
         <h3 className="font-bold">Draft board, once ADP exists</h3>
         <Tests caption="Draft board tests with ADP" models={model.draft} digits={1} />

@@ -36,7 +36,7 @@ function Weekly() {
   const shown = notes.filter((n) => byId.has(n.player_id));
   const rows: Row[] = playing.map((r, i) => ({
     id: r.id, name: r.name, rank: i + 1, position: r.position, team: r.team, game: `${r.home < 0 ? "at" : "vs"} ${r.opp}`, status: r.status ?? "No report",
-    points: r.points[f], range: `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}`, change: change(r, data.before, f),
+    points: r.points[f], range: `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}`, change: change(r, data.before, f), td: r.td ?? null,
   }));
   return (
     <>
@@ -46,14 +46,18 @@ function Weekly() {
       </div>
       <p className="max-w-[80ch] text-sm text-muted">
         Every number is an Estimate from past games, betting lines, player props and official reports. The range covers the middle 6 in 10 results from past seasons.
-        Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position. <Link className="link" href="/status#tests">How it tested</Link>
+        Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position.
+        {position !== "K" && position !== "DST" && ` TD chance is for a ${position === "QB" ? "rushing" : "rushing or receiving"} touchdown and is not a sportsbook’s number.`} <Link className="link" href="/status#tests">How it tested</Link>
       </p>
       {rows.length === 0 ? <p>No games left to rate this season.</p> : (
         <SortableTable
           key={position + format} caption={`Week ${data.week} ratings`} sortBy="rank" rows={rows} limit={60}
           columns={[
             { key: "name", label: "Player", format: position === "DST" ? "text" : "player" }, { key: "rank", label: "Rank" }, { key: "points", label: "Projected", title: `Projected points${position === "QB" || position === "K" || position === "DST" ? "" : `, ${FORMATS[format]}`}`, format: "decimal" },
-            { key: "range", label: "Low to high", format: "text" }, ...(position === "K" || position === "DST" ? [] : [{ key: "change", label: "Change", format: "change" as const }]),
+            { key: "range", label: "Low to high", format: "text" }, ...(position === "K" || position === "DST" ? [] : [
+              { key: "td", label: "TD chance", title: position === "QB" ? "Chance of a rushing touchdown" : "Chance of a rushing or receiving touchdown", format: "percent" as const },
+              { key: "change", label: "Change", format: "change" as const },
+            ]),
             { key: "position", label: "Pos", format: "text" }, { key: "team", label: "Team", format: "team" }, { key: "game", label: "Game", format: "text" },
             { key: "status", label: "Injury report", format: "text" },
             { key: "why", label: "Why", format: "text", render: (row) => <Reasons rating={byId.get(String(row.id))!} /> },

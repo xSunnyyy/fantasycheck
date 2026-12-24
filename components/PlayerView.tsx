@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
 import { callers, people, staff, useCoaches } from "@/lib/coaches";
-import { change, propLines, signed, useRatings } from "@/lib/ratings";
+import { change, percent, propLines, signed, useRatings } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
@@ -161,6 +161,7 @@ function WeekRating({ id }: { id: string }) {
             <div><dt>Low to high</dt><dd>{rating.low[f].toFixed(1)} to {rating.high[f].toFixed(1)}</dd></div>
             <div><dt>Rank</dt><dd>{rating.position}{better + 1}</dd></div>
             <div><dt>Since week {data.before.week ?? "before"}</dt><dd>{moved === null ? missing : signed(moved)}</dd></div>
+            {rating.td !== undefined && <div><dt>Chance of a TD{rating.position === "QB" && ", rushing"}</dt><dd>{percent(rating.td)} <span className="bg-band px-1 text-xs">Estimate</span></dd></div>}
             {rating.position !== "K" && <div><dt>DraftKings lines</dt><dd>{propLines(rating) ?? missing}</dd></div>}
             {rating.status && <div><dt>Injury report</dt><dd className="text-warn">{rating.status}</dd></div>}
           </dl>

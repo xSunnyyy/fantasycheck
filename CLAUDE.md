@@ -18,6 +18,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - `ratings.py` computes every weekly input in `Panel.features`, which the backtest and live ratings share and which reads only earlier weeks. `draft.py` does the same for a season. `backtest.py` runs the walk-forward tests, picks inputs, fits weights and writes `model.json` and the live season's `draft.json`.
 - Daily runs only apply `model.json` to write `ratings.json`. The backtest reruns when history is rebuilt (each new season), or by hand after changing an input. Once every game is played, daily runs build next season's board.
 - `props.py` reads DraftKings player lines through ESPN's keyless odds endpoint into `props/{season}.json` as `[opening, latest]`. The backtest uses opening lines and live ratings the latest. `props_test` keeps props only where they beat the model on both measures. A failed read never blocks a run.
+- Each rated QB, RB, WR and TE has `td`, the chance of a rushing or receiving touchdown: a logistic model in `ratings.py`, tested by `touchdown_test`. It is display-only and never changes the points.
 - `ratings.json` keeps last week's projections in `before` for the change column.
 - My Team is saved in the browser under `my-team`, never on a server. Its rules (lineup, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
@@ -59,6 +60,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - ESPN's RSS feed answers GitHub Actions with an empty HTTP 202, so `news.py` reads ESPN's public news endpoint instead, which also carries player IDs. RotoWire's feed holds only five items.
 - Weekly expert rankings start in late 2020. Use them for testing and do not republish them. They order players slightly better than the weekly model at every position.
 - Player props helped RB, WR and TE in both 2025 and 2026, not QB. Letting each line have its own weight made the average miss worse, so there is one weight per position. ESPN has no lines for 2025 weeks 14 to 18, and its past "current" lines may postdate kickoff.
+- No sportsbook touchdown odds: ESPN lists DraftKings' touchdown bets without prices, FanDuel's terms ban automated access and Kalshi's API agreement bans storing or sharing its data. The Odds API allows it but needs a key. Yardage lines did not help the touchdown chance.
 - ADP beats every draft projection tried at QB, RB and TE. Production adds a little only at WR. Combine results, landing spot and vacated work did not help rookies.
 - Fantasy Football Calculator ADP has no shared IDs, so `match_adp` needs name plus position, and team for namesakes.
 - The depth chart's first healthy QB started 96% of games in 2025 and 2026, better than assuming last week's starter.

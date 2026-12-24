@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, loadPlayer, useFormat, useLoad, usePlayers } from "@/lib/client";
-import { propLines, useRatings, type Rating } from "@/lib/ratings";
+import { percent, propLines, useRatings, type Rating } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { ROSTER_STATUS } from "@/lib/teams";
 import type { Index, Player } from "@/lib/types";
@@ -71,11 +71,13 @@ export default function CompareView({ index }: { index: Index }) {
   const rated = week.map((r) => (r && r.status !== "Out" ? r : undefined)); // an Out player has no projection
   const high = <span className="on mr-2 px-1 text-xs">high</span>;
   const projected = best(rated.map((r) => r?.points[f]));
+  const likeliest = best(rated.map((r) => r?.td));
   const unavailable = <span className="text-muted">Not available</span>;
   const projection: [string, (r: Rating | undefined, i: number) => React.ReactNode][] = [
     ["Game", (_, i) => (week[i] ? `${week[i].home < 0 ? "at" : "vs"} ${week[i].opp}` : unavailable)],
     [`Projected ${FORMATS[format]} points`, (r) => (r ? <>{r.points[f] === projected && high}{r.points[f].toFixed(1)}</> : unavailable)],
     ["Low to high", (r) => (r ? `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}` : unavailable)],
+    ["Chance of a rushing or receiving TD", (r) => (r?.td === undefined ? unavailable : <>{r.td === likeliest && high}{percent(r.td)}</>)],
     ["DraftKings lines", (r) => <span className="inline-block max-w-44 whitespace-normal">{propLines(r) ?? unavailable}</span>],
     ["Status", (_, i) => {
       const { status } = players[i];

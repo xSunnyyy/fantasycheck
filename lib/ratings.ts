@@ -5,6 +5,8 @@ export type Rating = {
   id: string; name: string; position: string; team: string; opp: string; home: number; status: string | null;
   points: Points; low: Points; high: Points; games: number; reasons: [number, string][];
   lines?: Partial<Record<keyof typeof LINES, number>>;
+  /** Chance of a rushing or receiving touchdown, 0 to 1. */
+  td?: number;
 };
 export type Ratings = { season: number; week: number; rows: Rating[]; before: { season?: number; week?: number; points?: Record<string, Points> } };
 export type DraftPlayer = {
@@ -19,6 +21,7 @@ export type Test = { name: string; miss: number; order: number | null };
 export type PositionModel = {
   used: string; groups?: string[]; dropped?: string[]; tests: Test[]; seasons: [number, number]; inside?: number; judged?: number;
   expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number; props?: Props;
+  touchdowns?: { used: string; tests: Test[]; seasons: [number, number]; calibration: [number, number][] };
 };
 export type Model = { trained_through: [number, number] } & Record<"weekly" | "draft" | "draft_early", Record<string, PositionModel>>;
 
@@ -28,6 +31,7 @@ export const propLines = (r: Rating | undefined) => {
   const listed = (Object.keys(LINES) as (keyof typeof LINES)[]).filter((k) => r?.lines?.[k] !== undefined);
   return listed.length ? listed.map((k) => `${r!.lines![k]} ${LINES[k]}`).join(", ") : null;
 };
+export const percent = (n: number) => `${Math.round(n * 100)}%`;
 export const SMALL_SAMPLE = 6;
 /** Changes smaller than this are noise. */
 export const change = (r: Rating, before: Ratings["before"], f: number) => {
