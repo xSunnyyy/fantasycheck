@@ -19,6 +19,7 @@ RULES = {
     "depth": (["gsis_id"], None),
     "ftn": (["nflverse_game_id", "nflverse_play_id", "is_motion", "is_play_action", "n_blitzers"], ["nflverse_game_id", "nflverse_play_id"]),
     "participation": (["nflverse_game_id", "play_id", "offense_personnel", "defense_man_zone_type"], ["nflverse_game_id", "play_id"]),
+    "trades": (["season", "trade_date", "gave", "received", "pfr_id"], None),
     "players": (["gsis_id", "pfr_id", "display_name"], None),
 }
 # Widest believable single-game values. The all-time records sit inside these.

@@ -14,7 +14,7 @@ STATS = [
 ]
 KICKING = ["fg_made", "fg_att", "fg_made_40_49", "fg_made_50_59", "fg_made_60_", "pat_made", "pat_att"]
 RED_ZONE = ["rz_attempts", "rz_carries", "rz_targets"]
-GAME = ["week", "type", "date", "team", "opp", "site", "result", "roof", "temp", "wind", "snaps", "snap_pct"]
+GAME = ["week", "type", "date", "team", "opp", "site", "result", "roof", "temp", "wind", "weather_est", "snaps", "snap_pct"]
 POINTS = ["std", "half", "ppr"]
 SHARES = ["target_share", "air_yards_share"]
 COLUMNS = {
@@ -106,7 +106,7 @@ def game_logs(stats: pl.DataFrame, snaps: pl.DataFrame, schedule: pl.DataFrame, 
     ).join(rz, on=["player_id", "game_id"], how="left").with_columns(pl.col(RED_ZONE).fill_null(0))
     games = schedule.select(
         "game_id", "week", "game_type", "gameday", "location", "home_team", "away_team", "home_score", "away_score",
-        "roof", "temp", "wind",
+        "roof", "temp", "wind", "weather_est",
     )
     home = pl.col("team") == pl.col("home_team")
     own = pl.when(home).then(pl.col("home_score")).otherwise(pl.col("away_score"))

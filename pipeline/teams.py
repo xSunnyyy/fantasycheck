@@ -123,15 +123,15 @@ def tendencies(plays: pl.DataFrame, side: str) -> pl.DataFrame:
     return plays.filter(pl.col("season_type") == "REG").group_by(team=side).agg(**metrics)
 
 
-def points_allowed(logs: pl.DataFrame) -> dict[str, dict]:
-    """Fantasy points per game allowed to each position in the regular season."""
+def points_by_position(logs: pl.DataFrame, side: str) -> dict[str, dict]:
+    """Regular-season fantasy points per game by position: scored (side "team") or allowed (side "opp")."""
     regular = logs.filter(pl.col("type") == "REG").with_columns(group=pl.col("position").replace({"FB": "RB"}))
-    games = dict(regular.group_by("opp").agg(pl.col("game_id").n_unique()).rows())
+    games = dict(regular.group_by(side).agg(pl.col("game_id").n_unique()).rows())
     out: dict[str, dict] = {t: {} for t in games}
-    for opp, group, *points in regular.filter(pl.col("group").is_in(GROUPS)).group_by("opp", "group").agg(
+    for team, group, *points in regular.filter(pl.col("group").is_in(GROUPS)).group_by(side, "group").agg(
         pl.col("std").sum(), pl.col("half").sum(), pl.col("ppr").sum()
-    ).sort("opp", "group").rows():
-        out[opp][group] = [round(p / games[opp], 2) for p in points]
+    ).sort(side, "group").rows():
+        out[team][group] = [round(p / games[team], 2) for p in points]
     return out
 
 
@@ -147,21 +147,25 @@ def target_split(logs: pl.DataFrame) -> dict[str, dict]:
     return out
 
 
-def head_coaches(schedule: pl.DataFrame) -> dict[str, list[str]]:
-    """Each team's head coaches in the order they coached that season."""
+def head_coaches(schedule: pl.DataFrame) -> dict[str, list[list]]:
+    """Each team's head coaches that season, in order, as [name, first week, last week]."""
     played = schedule.filter(pl.col("home_score").is_not_null()) if schedule["home_score"].is_not_null().any() else schedule
-    out: dict[str, list[str]] = {}
-    for home, away, hc, ac in played.sort("gameday").select("home_team", "away_team", "home_coach", "away_coach").rows():
+    out: dict[str, list[list]] = {}
+    for home, away, hc, ac, week in played.sort("gameday").select("home_team", "away_team", "home_coach", "away_coach", "week").rows():
         for team, coach in ((home, hc), (away, ac)):
-            if coach and coach not in out.setdefault(team, []):
-                out[team].append(coach)
+            stints = out.setdefault(team, [])
+            if stints and stints[-1][0] == coach:
+                stints[-1][2] = week
+            elif coach:
+                stints.append([coach, week, week])
     return out
 
 
 def team_season(plays: pl.DataFrame, logs: pl.DataFrame, schedule: pl.DataFrame) -> list[dict]:
     offense = {r.pop("team"): r for r in tendencies(plays, "posteam").join(pace(plays), on="team", how="left").to_dicts()}
     defense = {r.pop("team"): r for r in tendencies(plays, "defteam").to_dicts()}
-    allowed, split, coaches = points_allowed(logs), target_split(logs), head_coaches(schedule)
+    allowed, scored = points_by_position(logs, "opp"), points_by_position(logs, "team")
+    split, coaches = target_split(logs), head_coaches(schedule)
     regular = schedule.filter((pl.col("game_type") == "REG") & pl.col("home_score").is_not_null())
     record: dict[str, list[int]] = {t: [0, 0, 0] for t in offense}
     for home, away, hs, as_ in regular.select("home_team", "away_team", "home_score", "away_score").rows():
@@ -169,9 +173,9 @@ def team_season(plays: pl.DataFrame, logs: pl.DataFrame, schedule: pl.DataFrame)
             record[team][0 if own > other else 1 if own < other else 2] += 1
     return [
         {
-            "team": t, "record": record[t], "coaches": coaches.get(t, []),
+            "team": t, "record": record[t], "head_coaches": coaches.get(t, []),
             **{f"off_{k}": v for k, v in offense[t].items()}, **{f"def_{k}": v for k, v in defense[t].items()},
-            "target_split": split.get(t, {}), "allowed": allowed.get(t, {}),
+            "target_split": split.get(t, {}), "allowed": allowed.get(t, {}), "scored": scored.get(t, {}),
         }
         for t in sorted(offense)
     ]

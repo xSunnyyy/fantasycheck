@@ -1,5 +1,6 @@
-import { getCoverage, getIndex, getStatus, getUnmatched } from "@/lib/data";
-import { formatTime } from "@/lib/types";
+import { getCoaches, getCoverage, getIndex, getStatus, getUnmatched, getWeather } from "@/lib/data";
+import type { Coach } from "@/lib/coaches";
+import { formatDay, formatTime, toRows, type Value } from "@/lib/types";
 
 const cell = "border-b border-line px-2.5 py-1.5 text-right whitespace-nowrap";
 
@@ -38,6 +39,12 @@ export default function StatusPage() {
   const coverage = getCoverage();
   const index = getIndex();
   const unmatched = getUnmatched();
+  const weather = getWeather();
+  const coaches = getCoaches();
+  const titled = toRows<Coach>(coaches.columns, coaches.rows as Value[][]).filter((c) => c.role === "OC" || c.role === "DC");
+  const blank = titled.filter((c) => !c.name);
+  const single = titled.filter((c) => c.name && !c.verified);
+  const names = (list: Coach[]) => list.map((c) => `${c.season} ${c.team} ${c.role}${c.name ? ` (${c.name})` : ""}`).join(", ");
   return (
     <>
       <h1>Data status</h1>
@@ -62,7 +69,7 @@ export default function StatusPage() {
                 <tr key={p.id} className="border-t border-line">
                   <th scope="row" className="px-2.5 py-1.5 text-left font-semibold">{p.label}</th>
                   <td className="px-2.5 py-1.5" colSpan={3}>
-                    {p.state === "ok" ? "Working" : <strong className="text-warn">Not available ({p.error})</strong>}
+                    {p.state === "ok" ? "Working" : p.state === "partial" ? "Working. Past games are being filled in." : <strong className="text-warn">Not available ({p.error})</strong>}
                   </td>
                 </tr>
               ))}
@@ -95,6 +102,17 @@ export default function StatusPage() {
       </section>
 
       <section className="grid gap-2">
+        <h2>Coordinators and play-callers</h2>
+        <p className="max-w-[75ch]">
+          Compiled by hand from Wikipedia team-season pages, checked against each coach’s own article, plus a few news reports. Last checked {formatDay(coaches.checked)}.
+          This list does not update itself, so a firing after that date won’t appear until someone edits the file. Coaches who filled in for a single game are left out.
+        </p>
+        <p className="max-w-[75ch]"><strong>No one listed with the title ({blank.length}):</strong> {names(blank)}. Usually the head coach did the job.</p>
+        <p className="max-w-[75ch]"><strong>Found in only one place ({single.length}):</strong> {names(single)}.</p>
+        <p className="max-w-[75ch]">Play-callers are recorded only where a source says so. That covers every 2026 offense as of the opener, but few defenses or past seasons. Scheme names are blank throughout.</p>
+      </section>
+
+      <section className="grid gap-2">
         <h2>Model test results</h2>
         <p>Not available. Ratings and their tests arrive in Phase 5.</p>
       </section>
@@ -108,8 +126,8 @@ export default function StatusPage() {
           <li>Raiders and Chargers games before their moves appear under LV and LAC.</li>
           <li>FTN charting (play action, motion, screens, blitz) starts in 2022.</li>
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
-          <li>The trades file stops at April 17, 2026, so trades made during the 2026 season are missing.</li>
-          <li>Many outdoor games since 2022 have no recorded temperature.</li>
+          <li>The trades file stops at April 17, 2026, so later trades show as “Not a listed trade”.</li>
+          <li>{Object.keys(weather.games).length ? `${Object.keys(weather.games).length} outdoor games had no recorded temperature. They use Open-Meteo’s historical weather model for the kickoff hour, marked Estimate.` : "Some outdoor games, mostly in 2022, have no recorded temperature. Estimates have not been filled in yet."}</li>
           <li>Weekly expert rankings start in late 2020.</li>
         </ul>
       </section>
@@ -127,6 +145,7 @@ export default function StatusPage() {
       <section className="grid gap-2">
         <h2>Credits</h2>
         <ul className="grid max-w-[75ch] gap-1.5">
+          <li>Coordinators and play-callers: compiled from <a className="link" href="https://en.wikipedia.org">Wikipedia</a> (CC BY-SA 4.0) and the news reports linked on each coach’s page.</li>
           <li>Stats, rosters and schedules: <a className="link" href="https://nflverse.nflverse.com">nflverse</a> (CC BY 4.0). Snap counts originate from Pro Football Reference.</li>
           <li>Charting, and participation from 2023: FTN Data through nflverse (CC BY-SA 4.0).</li>
           <li>Average draft position: <a className="link" href="https://fantasyfootballcalculator.com">Fantasy Football Calculator</a>.</li>

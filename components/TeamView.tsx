@@ -4,9 +4,11 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, getJson, useFormat, useLoad } from "@/lib/client";
 import { DEFENSE, formatMetric, OFFENSE } from "@/lib/metrics";
-import { coachNote, rankAllowed, rankMetric } from "@/lib/ranks";
+import { callers, changeNote, people, staff, useCoaches } from "@/lib/coaches";
+import { rankAllowed, rankMetric, traits } from "@/lib/ranks";
 import { TEAM_COLORS } from "@/lib/teams";
 import type { Depth, Index, TeamSeason } from "@/lib/types";
+import { Names } from "./CoachesView";
 import { Loading, ScoringToggle, Select } from "./Controls";
 
 const cell = "border-t border-line px-2.5 py-1.5 whitespace-nowrap";
@@ -16,6 +18,7 @@ export default function TeamView({ index }: { index: Index }) {
   const [season, setSeason] = useState(index.season);
   const [format] = useFormat();
   const live = season === index.season;
+  const coaches = useCoaches().data;
   const { data, failed } = useLoad(`${season}`, () => Promise.all([
     getJson<TeamSeason[]>(`teams/${season}.json`), getJson<Depth>("depth.json"),
     live ? getJson<TeamSeason[]>(`teams/${season - 1}.json`).catch(() => undefined) : undefined,
@@ -70,13 +73,23 @@ export default function TeamView({ index }: { index: Index }) {
         <>
           <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
             <div><dt>Record</dt><dd>{row.record.slice(0, row.record[2] ? 3 : 2).join("-")}</dd></div>
-            <div><dt>Head coach</dt><dd>{row.coaches.join(", then ") || "Not available"}</dd></div>
-            <div><dt>Coordinators</dt><dd>Added in Phase 3</dd></div>
+            {coaches && (
+              <>
+                <div><dt>Head coach</dt><dd><Names list={staff(coaches.list, season, team, "HC")} /></dd></div>
+                <div><dt>Offensive coordinator</dt><dd><Names list={people(staff(coaches.list, season, team, "OC"))} /></dd></div>
+                <div><dt>Calls the offense</dt><dd><Names list={callers(coaches.list, season, team, "O")} empty="Not available" /></dd></div>
+                <div><dt>Defensive coordinator</dt><dd><Names list={people(staff(coaches.list, season, team, "DC"))} /></dd></div>
+                <div><dt>Calls the defense</dt><dd><Names list={callers(coaches.list, season, team, "D")} empty="Not available" /></dd></div>
+              </>
+            )}
+            <div><dt>Offense leans</dt><dd>{traits("off", team, now, before)}</dd></div>
+            <div><dt>Defense leans</dt><dd>{traits("def", team, now, before)}</dd></div>
             {["RB", "WR", "TE"].map((p) => <div key={p}><dt>{p} target share</dt><dd>{row.target_split[p] === undefined ? "Not available" : `${Math.round(row.target_split[p] * 100)}%`}</dd></div>)}
           </dl>
           <p className="max-w-[80ch] text-sm text-muted">
             Regular season. Rank 1 is the highest value, which is not always the best.
-            {estimated && ` Rows marked Estimate use ${season - 1} numbers, because that data is published after a season ends. ${coachNote(team, now, before)}`}
+            {estimated && ` Rows marked Estimate use ${season - 1} numbers, because that data is published after a season ends. ${coaches ? changeNote(coaches.list, season, team) : ""}`}
+            {" "}Leans name what the team does more or less than almost anyone else.{coaches && ` Coordinators last checked ${coaches.checked}.`}
           </p>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">{groups("Offense", OFFENSE)}{groups("Defense", DEFENSE)}</div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">

@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FORMAT_INDEX, getJson, useFormat, useLoad } from "@/lib/client";
 import { DEFENSE, formatMetric, OFFENSE, type Metric } from "@/lib/metrics";
-import { coachNote, rankAllowed, rankMetric } from "@/lib/ranks";
-import { formatKickoff, formatSpread, type Game, type Index, type Injury, type MatchupPlayer, type TeamSeason, type Week } from "@/lib/types";
+import { changeNote, useCoaches } from "@/lib/coaches";
+import { rankAllowed, rankMetric } from "@/lib/ranks";
+import { formatForecast, formatKickoff, formatSpread, formatTime, type Game, type Index, type Injury, type MatchupPlayer, type TeamSeason, type Week } from "@/lib/types";
 import { Loading, ScoringToggle } from "./Controls";
 import Team from "./Team";
 
@@ -90,6 +91,7 @@ export default function MatchupsView({ index }: { index: Index }) {
     getJson<Week>("week.json"), getJson<TeamSeason[]>(`teams/${index.season}.json`),
     getJson<TeamSeason[]>(`teams/${index.season - 1}.json`).catch(() => undefined),
   ]));
+  const coaches = useCoaches().data;
   if (!data) return <><h1>Matchups</h1><Loading failed={failed} what="matchups" /></>;
   const [week, now, before] = data;
   const game = week.games.find((g) => g.id === wanted) ?? week.games[0];
@@ -101,7 +103,7 @@ export default function MatchupsView({ index }: { index: Index }) {
     ["Implied points", game.home_implied === null ? "Not available" : `${game.away} ${game.away_implied}, ${game.home} ${game.home_implied}`],
     ["Stadium", `${game.stadium ?? "Not available"}${game.neutral ? " (neutral site)" : ""}`],
     ["Roof", game.roof ? roofs[game.roof] : "Not announced"],
-    ["Weather", game.roof === "dome" || game.roof === "closed" ? "Indoors" : "Forecasts arrive in Phase 3"],
+    ["Kickoff forecast", formatForecast(game)],
   ];
   return (
     <>
@@ -119,6 +121,7 @@ export default function MatchupsView({ index }: { index: Index }) {
       <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      {game.weather && <p className="text-sm text-muted">Forecast from Open-Meteo, made {formatTime(game.weather.made)}. Forecasts more than a few days out are rough.</p>}
       <ScoringToggle />
       <p className="max-w-[80ch] text-sm text-muted">
         Main players come from the latest depth chart. For points allowed, rank 1 gives up the most and is the easiest matchup. History against an opponent
@@ -128,7 +131,7 @@ export default function MatchupsView({ index }: { index: Index }) {
       <Players team={game.home} opponent={game.away} players={game.home_players} season={now} injuries={week.injuries[game.home] ?? []} />
       <p className="max-w-[80ch] text-sm text-muted">
         For tendencies, rank 1 is the highest value. Rows marked Estimate use {index.season - 1} numbers, because personnel, coverage and pressure data is
-        published after a season ends. {coachNote(game.away, now, before)} {coachNote(game.home, now, before)} Coordinator changes are not included yet.
+        published after a season ends. {coaches && `${changeNote(coaches.list, index.season, game.away)} ${changeNote(coaches.list, index.season, game.home)}`}
       </p>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
         <Tendencies title="Offense" metrics={ON_OFFENSE} game={game} now={now} before={before} />

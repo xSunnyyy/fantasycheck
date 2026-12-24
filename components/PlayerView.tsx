@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { FORMATS, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
+import { FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
+import { callers, people, staff, useCoaches } from "@/lib/coaches";
 import { regular, statColumns, summarize } from "@/lib/stats";
-import type { Index, Row } from "@/lib/types";
+import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
+import { Names } from "./CoachesView";
 import { Loading, ScoringToggle, Select } from "./Controls";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
@@ -31,7 +33,7 @@ const STATUS: Record<string, string> = {
 };
 const SNAPS: Column[] = [{ key: "snaps", label: "Snaps", title: "Offensive snaps" }, { key: "snap_pct", label: "Snap %", format: "percent" }];
 
-const weather = (g: Row) => indoors(g) ? "Indoors" : g.temp === null ? missing : `${g.temp}°F${g.wind === null ? "" : `, ${g.wind} mph`}`;
+const weather = (g: Row) => indoors(g) ? "Indoors" : g.temp === null ? missing : `${g.temp}°F${g.wind === null ? "" : `, ${g.wind} mph`}${g.weather_est ? " (Estimate)" : ""}`;
 const height = (inches: number | null) => (inches ? `${Math.floor(inches / 12)}′${inches % 12}″` : missing);
 
 function Splits({ data, stats }: { data: PlayerData; stats: Column[] }) {
@@ -48,7 +50,7 @@ function Splits({ data, stats }: { data: PlayerData; stats: Column[] }) {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2>Splits</h2>
-      <p className="text-sm text-muted">Regular-season per-game averages. Fewer than {SMALL_GAMES} games is marked as a small sample.</p>
+      <p className="text-sm text-muted">Regular-season per-game averages. Fewer than {SMALL_GAMES} games is marked as a small sample.{(kind === "temp" || kind === "wind") && " Some outdoor games use a weather-model estimate. They are marked in the game log."}</p>
       <div className="flex flex-wrap gap-4">
         <Select label="Split by" value={kind} onChange={setKind} options={Object.entries(SPLITS).map(([k, s]) => [k, s.label])} />
         <Select label="Seasons" value={season} onChange={setSeason} options={["All", ...years]} />
@@ -96,6 +98,46 @@ function ManZone({ data }: { data: PlayerData }) {
           ] as Column[]),
         ]}
       />
+    </section>
+  );
+}
+
+function Timeline({ data, season }: { data: PlayerData; season: number }) {
+  const coaches = useCoaches().data;
+  const trades = useLoad("trades", () => getJson<Trades>("trades.json")).data?.[data.player.id] ?? [];
+  const { player } = data;
+  const stints = Object.keys(data.seasons).sort().reverse().flatMap((y) => {
+    const teams = [...new Set(data.seasons[y].map((g) => String(g.team)))];
+    if (Number(y) === season && player.team && !teams.includes(player.team)) teams.push(player.team);
+    return teams.reverse().map((team) => {
+      const at = data.seasons[y].filter((g) => g.team === team).map((g) => Number(g.week));
+      return { season: Number(y), team, span: teams.length === 1 ? "" : at.length ? `weeks ${at[0]} to ${at.at(-1)}` : "hasn’t played yet" };
+    });
+  });
+  const cell = "border-t border-line px-2.5 py-1.5 align-top";
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <h2>Teams and coaches</h2>
+      {!coaches ? <p>Loading coaches…</p> : (
+        <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label="Teams and coaches by season">
+          <table className="w-full text-sm">
+            <thead className="bg-band text-left"><tr>{["Season", "Team", "Trades", "Head coach", "Offensive coordinator", "Called the offense"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
+            <tbody>
+              {stints.map((s) => (
+                <tr key={`${s.season}${s.team}`} className="whitespace-nowrap">
+                  <th scope="row" className={`${cell} text-left`}>{s.season}</th>
+                  <td className={cell}><Team team={s.team} link />{s.span && <span className="text-muted">, {s.span}</span>}</td>
+                  <td className={cell}>{trades.filter((t) => t.season === s.season && t.to === s.team).map((t) => <span key={t.date} className="block">From {t.from}, {formatDay(t.date)}</span>)}</td>
+                  <td className={cell}><Names list={staff(coaches.list, s.season, s.team, "HC")} /></td>
+                  <td className={cell}><Names list={people(staff(coaches.list, s.season, s.team, "OC"))} /></td>
+                  <td className={cell}><Names list={callers(coaches.list, s.season, s.team, "O")} empty="Not available" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-sm text-muted">The trades list stops in April 2026.{coaches && ` Coordinators last checked ${coaches.checked}.`}</p>
     </section>
   );
 }
@@ -166,6 +208,7 @@ export default function PlayerView({ index }: { index: Index }) {
               ]}
             />
           </section>
+          <Timeline data={data} season={index.season} />
           <Splits data={data} stats={stats} />
           <ManZone data={data} />
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2">

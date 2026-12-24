@@ -3,14 +3,13 @@ import argparse
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import nflreadpy
 import polars as pl
-import requests
 
-from . import matchups, sources, teams, transform, validate
+from . import coaches, matchups, movement, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -67,29 +66,30 @@ def load_season(season: int, previous: dict, statuses: dict, live: bool) -> dict
     return frames
 
 
-def process(season: int, frames: dict) -> dict:
+def process(season: int, frames: dict, known_weather: dict) -> dict:
     """Everything derived from one season's raw data."""
+    schedule, weather_error = weather.fill_gaps(frames["schedules"], known_weather)
     plays = teams.prepare(frames["pbp"], frames["ftn"], frames["participation"])
     snaps, unmatched = transform.map_snap_ids(frames["snaps"], frames["players"])
-    logs = transform.game_logs(frames["stats"], snaps, frames["schedules"], transform.red_zone(plays))
+    logs = transform.game_logs(frames["stats"], snaps, schedule, transform.red_zone(plays))
     fantasy = logs.filter(pl.col("position").is_in(transform.SKILL))
     games = {}
     for kind, columns in transform.COLUMNS.items():
         games |= transform.rows_by_player(fantasy.filter((pl.col("position") == "K") == (kind == "K")), columns)
     return {
         "season": season, "games": games, "unmatched": unmatched, "coverage": teams.coverage_splits(plays),
-        "injuries": transform.injury_rows(frames["injuries"]), "teams": teams.team_season(plays, logs, frames["schedules"]),
+        "injuries": transform.injury_rows(frames["injuries"]), "teams": teams.team_season(plays, logs, schedule),
         "last_team": dict(fantasy.group_by("player_id", maintain_order=True).agg(pl.col("team").last()).rows()),
         "kickers": set(fantasy.filter(pl.col("position") == "K")["player_id"]),
-        "through_week": logs["week"].max(),
+        "through_week": logs["week"].max(), "weather_error": weather_error,
     }
 
 
-def process_past(season: int) -> dict:
+def process_past(season: int, known_weather: dict) -> dict:
     frames = load_season(season, {}, {}, live=False)
     if frames is None:
         raise ConnectionError(f"could not download the {season} season")
-    return process(season, frames)
+    return process(season, frames, known_weather)
 
 
 def player_file(player_id: str, seasons: list[dict]) -> dict:
@@ -106,10 +106,8 @@ def game_dicts(file: dict) -> list[dict]:
     return [{"season": int(y), **dict(zip(file["columns"], row))} for y, rows in file["games"].items() for row in rows]
 
 
-def player_index(ids: list[str], facts: dict, current: dict, frames: dict) -> list[dict]:
+def player_index(ids: list[str], facts: dict, current: dict, bios: dict, roster: dict) -> list[dict]:
     """One searchable record per player, with current-season regular-season totals."""
-    bios = {r["gsis_id"]: r for r in transform.with_position(frames["players"], "gsis_id").to_dicts()}
-    roster = {r["gsis_id"]: r for r in frames["rosters"].filter(pl.col("gsis_id").is_not_null()).sort("week").to_dicts()}
     out = []
     for player_id in ids:
         bio, spot, fact = bios.get(player_id, {}), roster.get(player_id), facts.get(player_id, {})
@@ -132,22 +130,6 @@ def as_table(records: list[dict]) -> dict:
     return {"columns": list(records[0]), "rows": [list(r.values()) for r in records]}
 
 
-def probe_open_meteo() -> dict:
-    """Phase 1 check that the weather API answers from GitHub's machines."""
-    probe = {"id": "open_meteo", "label": "Open-Meteo forecast (connection test)"}
-    try:
-        r = requests.get(
-            "https://api.open-meteo.com/v1/forecast", timeout=30,
-            params={"latitude": 44.5, "longitude": -88.06, "hourly": "temperature_2m,wind_speed_10m", "forecast_days": 1},
-        )
-        r.raise_for_status()
-        assert r.json()["hourly"]["temperature_2m"]
-        return {**probe, "state": "ok", "error": None}
-    except (requests.RequestException, AssertionError, KeyError, ValueError) as exc:
-        code = getattr(getattr(exc, "response", None), "status_code", None)
-        return {**probe, "state": "unavailable", "error": f"HTTP {code}" if code else type(exc).__name__}
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--history", action="store_true", help="rebuild completed seasons too")
@@ -161,14 +143,19 @@ def main() -> None:
 
     statuses: dict[str, dict] = {}
     frames = load_season(season, {s["id"]: s for s in previous_status["sources"]}, statuses, live=True)
+    weather_state = {"id": "open_meteo", "label": "Open-Meteo weather", "state": "ok", "error": None}
     if frames:
-        current = process(season, frames)
+        # Estimated weather for past games is fetched once and kept.
+        stored = read_json(DATA / "weather.json", {"games": {}, "seasons": []})
+        known = stored["games"]
+        coordinators = coaches.load()
+        current = process(season, frames, known)
         history: dict[str, dict] = {}
         facts = read_json(DATA / "facts.json", {})  # what daily runs need to know about past seasons
-        if args.history or index.get("history_seasons") != completed:
+        if args.history or index.get("history_seasons") != completed or stored["seasons"] != completed:
             try:
                 with ThreadPoolExecutor(3) as pool:  # three seasons of play-by-play fit comfortably in memory
-                    past = list(pool.map(process_past, completed))
+                    past = list(pool.map(lambda s: process_past(s, known), completed))
             except ConnectionError as exc:
                 sys.exit(f"{exc}; keeping the last good data")
             for player_id in sorted({p for s in past for p in s["games"]}):
@@ -178,23 +165,46 @@ def main() -> None:
                     "first": played[0]["season"], "last": played[-1]["season"], "prev_team": played[-1]["last_team"][player_id],
                 }
                 output[DATA / "players" / player_id / "history.json"] = history[player_id]
+            if not any(s["weather_error"] for s in past):
+                stored["seasons"] = completed
             for s in past:
                 output[DATA / "teams" / f"{s['season']}.json"] = s["teams"]
                 output[DATA / "unmatched" / f"{s['season']}.json"] = s["unmatched"]
 
-        def games_of(player_id: str) -> list[dict]:
-            old = history.get(player_id) or read_json(DATA / "players" / player_id / "history.json", None)
-            now = player_file(player_id, [current])
-            return (game_dicts(old) if old else []) + game_dicts(now)
-
-        players = player_index(sorted(set(facts) | set(current["games"])), facts, current, frames)
+        ids = sorted(set(facts) | set(current["games"]))
+        games = {}
+        for player_id in ids:
+            old = history.get(player_id) or (read_json(DATA / "players" / player_id / "history.json", None) if player_id in facts else None)
+            games[player_id] = (game_dicts(old) if old else []) + game_dicts(player_file(player_id, [current]))
+        bios = {r["gsis_id"]: r for r in transform.with_position(frames["players"], "gsis_id").to_dicts()}
+        roster = {r["gsis_id"]: r for r in frames["rosters"].filter(pl.col("gsis_id").is_not_null()).sort("week").to_dicts()}
+        players = player_index(ids, facts, current, bios, roster)
+        trades = movement.trade_index(frames["trades"], frames["players"])
+        for s in [*([s["season"] for s in past[1:]] if history else []), season]:  # 2016 has no season before it to compare with
+            on_team = {p: r["team"] for p, r in roster.items() if r["status"] not in ("CUT", "RET", "TRD", "TRC", "TRT")} if s == season else None
+            output[DATA / "movement" / f"{s}.json"] = {"moves": movement.moves(games, s, bios, trades, on_team), "vacated": movement.vacated(games, s)}
+        output[DATA / "trades.json"] = {p: [d for d in trades[p] if d["season"] >= FIRST_SEASON] for p in ids if p in trades}
         for player_id in current["games"]:
             output[DATA / "players" / player_id / "current.json"] = player_file(player_id, [current])
         output[DATA / "players.json"] = as_table(players)
         output[DATA / "teams" / f"{season}.json"] = current["teams"]
         output[DATA / "unmatched" / f"{season}.json"] = current["unmatched"]
         output[DATA / "depth.json"] = matchups.depth_chart(frames["depth"])
-        output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games_of)
+        week = matchups.current_week(frames["schedules"])
+        previous = {g["id"]: g.get("weather") for g in read_json(DATA / "week.json", {"games": []})["games"]}
+        forecast, forecast_error = weather.forecasts(
+            frames["schedules"].filter(pl.col("week") == week).to_dicts(), previous, datetime.now(timezone.utc)
+        )
+        output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
+        by_season = {}
+        for s in [*completed, season]:
+            path = DATA / "teams" / f"{s}.json"
+            by_season[s] = output[path] = coaches.correct_heads(s, output.get(path) or read_json(path, []), coordinators)
+        output[DATA / "coaches.json"] = coaches.table(by_season, coordinators)
+        output[DATA / "weather.json"] = stored | {"games": dict(sorted(known.items()))}
+        error = forecast_error or current["weather_error"]
+        if error or stored["seasons"] != completed:
+            weather_state |= {"state": "unavailable" if error else "partial", "error": error}
         output[DATA / "index.json"] = {
             "season": season, "through_week": current["through_week"], "history_seasons": completed,
             "players": len(players),
@@ -202,7 +212,7 @@ def main() -> None:
         output[DATA / "facts.json"] = facts
         validate.check_output(players, current["teams"], index.get("players", 0))
     output[DATA / "status.json"] = {
-        "season": season, "sources": list(statuses.values()), "probes": [probe_open_meteo()],
+        "season": season, "sources": list(statuses.values()), "probes": [weather_state],
     }
 
     changed = [str(p.relative_to(DATA)) for p, content in output.items() if write_if_changed(p, content)]

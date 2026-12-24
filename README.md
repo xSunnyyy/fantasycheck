@@ -55,3 +55,7 @@ Vercel Authentication is available on Hobby and can cover the production site ([
 1. Open the project's **Settings > Deployment Protection**.
 2. Turn on **Vercel Authentication** and choose **All Deployments**. "Standard Protection" leaves the production domain public.
 3. Open the site in a private window. It should ask you to log in to Vercel.
+
+## Updating coordinators
+
+Coordinators and play-callers live in `pipeline/reference/coordinators.csv` and do not update themselves. When one changes, set `end_week` on the old row, add a row with a `source_url`, and change `CHECKED` in `pipeline/coaches.py`. Pushing to `main` rebuilds the data. A malformed row stops the build and keeps the last good data.

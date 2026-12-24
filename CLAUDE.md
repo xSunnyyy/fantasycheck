@@ -4,16 +4,17 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 
 ## Status
 
-- Phase 1 (foundation) and Phase 2 (core research, all seasons from 2016): built.
-- Next, Phase 3: schemes, coaches, coordinators, movement and weather.
-- Then 4 news and Claude notes, 5 ratings, 6 My Team.
+- Phases 1 (foundation), 2 (core research, all seasons from 2016) and 3 (coaches, movement, weather): built.
+- Next, Phase 4: news and Claude notes. Then 5 ratings, 6 My Team.
 
 ## Architecture
 
 - `pipeline/` (Python, Polars) -> `public/data/*.json` -> static Next.js export (`app/`, `components/`, `lib/`).
-- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `teams.py` derives tendencies and man/zone splits, `matchups.py` builds the current week, `build.py` runs it all, `coverage.py` measures sources by hand.
+- `sources.py` downloads with cached fallback, `validate.py` gates publishing, `transform.py` builds game logs, `teams.py` derives tendencies and man/zone splits, `matchups.py` builds the current week, `coaches.py` merges coaches, `movement.py` finds team changes and vacated work, `weather.py` calls Open-Meteo, `build.py` runs it all, `coverage.py` measures sources by hand.
 - `players/{gsis_id}/history.json` holds completed seasons and is not rewritten on daily runs. `current.json` holds the live season. Game rows are arrays that match `columns`.
 - `players.json` is the searchable index, `teams/{season}.json` holds all 32 teams, `week.json` the current matchups, `depth.json` the latest depth charts. `facts.json` carries what daily runs need from past seasons.
+- `pipeline/reference/coordinators.csv` is edited by hand: OC, DC, plus OPC and DPC for play-callers without the title, and HC rows that correct the schedule. Every row needs a source. Blank means no source supports a value. After editing, update `CHECKED` in `coaches.py`.
+- `coaches.json`, `trades.json` and `movement/{season}.json` feed the Coaches, Movement and player timeline views. `weather.json` stores estimates for past games once; a history rebuild repeats until every completed season has been filled.
 - When a new season starts, the next run rebuilds history by itself.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
@@ -46,4 +47,6 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Depth charts changed format in 2025 (dated snapshots, no week). The trades file lacks in-season 2026 trades.
 - FTN and participation play IDs need casting to integers before joining play-by-play.
 - nflverse posts rosters and injuries around noon Eastern, so an 11:35 a.m. run may miss inactives.
+- nflverse schedules miss some midseason head-coach changes, mostly since 2024. Compare with Wikipedia team-season pages when updating the CSV. One-game stand-ins are left out.
+- Open-Meteo refuses some shared cloud addresses with HTTP 429. It works from GitHub Actions.
 - Weekly expert rankings start in late 2020. Use them for testing and do not republish them.

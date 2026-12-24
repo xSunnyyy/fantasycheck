@@ -15,7 +15,7 @@ RELEASES = "https://github.com/nflverse/nflverse-data/releases/download"
 
 # Relocated teams appear under both codes depending on the source. Everything uses the current one.
 TEAM_CODES = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
-TEAM_COLUMNS = ["team", "opponent", "opponent_team", "club_code", "home_team", "away_team", "posteam", "defteam"]
+TEAM_COLUMNS = ["team", "opponent", "opponent_team", "club_code", "home_team", "away_team", "posteam", "defteam", "gave", "received"]
 
 # id -> (label, nflverse release tag, loader taking a season)
 SOURCES = {
@@ -28,6 +28,7 @@ SOURCES = {
     "injuries": ("Injury reports", "injuries", nflreadpy.load_injuries),
     "depth": ("Depth charts", "depth_charts", nflreadpy.load_depth_charts),
     "ftn": ("FTN charting", "ftn_charting", nflreadpy.load_ftn_charting),
+    "trades": ("Trades", "trades", lambda _: nflreadpy.load_trades()),
     "participation": ("Participation", "pbp_participation", nflreadpy.load_participation),
 }
 # These may legitimately not exist yet. The value is the first season they cover.

@@ -26,7 +26,7 @@ export default function TeamsView({ index }: { index: Index }) {
           <SortableTable
             key={side} caption={`${season} ${side}`} sortBy={side === "offense" ? "off_epa_play" : "def_epa_play"} descending={side === "offense"}
             rows={data.map((t): Row => ({
-              team: t.team, record: t.record.slice(0, t.record[2] ? 3 : 2).join("-"), coach: t.coaches.join(", then "),
+              team: t.team, record: t.record.slice(0, t.record[2] ? 3 : 2).join("-"), coach: t.head_coaches.map(([name]) => name).join(", then "),
               ...Object.fromEntries(shown.map((m) => [m.key, scale(m, t[m.key])])),
             }))}
             columns={[

@@ -1,9 +1,9 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 import polars as pl
 import pytest
 
-from pipeline import build, matchups, sources, teams, transform, validate
+from pipeline import build, coaches, matchups, movement, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -20,7 +20,7 @@ def stat_row(**values):
 SCHEDULE = pl.DataFrame({
     "game_id": ["g1"], "season": [2025], "week": [1], "game_type": ["REG"], "gameday": ["2025-09-07"], "location": ["Home"],
     "home_team": ["BUF"], "away_team": ["MIA"], "home_score": [24], "away_score": [20],
-    "roof": ["outdoors"], "temp": [70], "wind": [5],
+    "roof": ["outdoors"], "temp": [70], "wind": [5], "weather_est": [False],
 })
 NO_SNAPS = pl.DataFrame(schema={"player_id": pl.String, "game_id": pl.String, "position": pl.String, "team": pl.String, "offense_snaps": pl.Float64, "offense_pct": pl.Float64})
 NO_RED_ZONE = pl.DataFrame(schema={"player_id": pl.String, "game_id": pl.String, **{c: pl.Int64 for c in transform.RED_ZONE}})
@@ -140,3 +140,102 @@ def test_output_checks():
         validate.check_output([{"id": "a"}], good, 100)
     with pytest.raises(validate.ValidationError, match="rates outside"):
         validate.check_output([{"id": "a"}], [{**g, "off_success_rate": 40} for g in good], 1)
+
+
+def game(season, team, week=1, type="REG", **values):
+    return {"season": season, "week": week, "type": type, "team": team, "std": 1.0, "half": 1.0, "ppr": 1.0} | values
+
+
+def bio(**values):
+    return {"display_name": "A", "position": "WR", "rookie_season": 2020, "draft_year": 2020, "draft_round": 1, "draft_pick": 5} | values
+
+
+def test_movement_kinds_and_before_after():
+    games = {
+        "traded": [game(2024, "LV", targets=8), game(2025, "LV", 1, targets=4), game(2025, "JAX", 9, targets=10)],
+        "signed": [game(2024, "BUF", targets=2), game(2025, "MIA", 1, targets=6)],
+        "rookie": [game(2025, "BUF", 1)], "stayed": [game(2024, "MIA"), game(2025, "MIA")], "waiting": [game(2024, "NYJ")],
+    }
+    bios = {p: bio() for p in games} | {"rookie": bio(rookie_season=2025, draft_year=2025)}
+    trades = {"traded": [{"season": 2025, "date": "2025-11-04", "from": "LV", "to": "JAX"}]}
+    found = {m["id"]: m for m in movement.moves(games, 2025, bios, trades, {"waiting": "DAL", "stayed": "MIA"})}
+    assert set(found) == {"traded", "signed", "rookie", "waiting"}
+    traded = found["traded"]
+    assert (traded["kind"], traded["from"], traded["to"], traded["week"]) == ("trade", "LV", "JAX", 9)
+    assert (traded["before"]["targets"], traded["after"]["targets"]) == (4, 10)  # a midseason move compares within the season
+    assert (found["signed"]["kind"], found["signed"]["week"], found["signed"]["before"]["targets"]) == ("other", None, 2)
+    assert found["rookie"]["how"] == "Drafted, round 1, pick 5" and found["rookie"]["before"] is None
+    assert found["waiting"]["to"] == "DAL" and found["waiting"]["after"] is None
+
+
+def test_movement_ignores_later_seasons():
+    past = [game(2023, "BUF"), game(2024, "MIA", targets=3)]
+    later = [*past, game(2025, "DAL", targets=99)]
+    assert movement.moves({"p": past}, 2024, {"p": bio()}, {}) == movement.moves({"p": later}, 2024, {"p": bio()}, {})
+
+
+def test_vacated_work():
+    games = {
+        "gone": [game(2024, "BUF", targets=30, carries=0), game(2025, "MIA")],
+        "stays": [game(2024, "BUF", targets=70, carries=10), game(2025, "BUF")],
+        "playoffs": [game(2024, "BUF", type="POST", targets=50)],
+    }
+    assert movement.vacated(games, 2025)["BUF"] == {"targets": 0.3, "carries": 0}
+
+
+def test_coordinators_file_is_valid_and_complete():
+    rows = coaches.load()
+    assert {(r[0], r[1], role) for r in rows for role in [r[2]] if role in ("OC", "DC")} == {
+        (y, t, role) for y in range(2016, 2027) for t in {r[1] for r in rows} for role in ("OC", "DC")
+    }
+    assert len({r[1] for r in rows}) == 32
+
+
+def test_coordinators_reject_missing_source(tmp_path):
+    bad = tmp_path / "c.csv"
+    bad.write_text(",".join(coaches.COLUMNS) + "\n2025,BUF,OC,A,5,2,,,,yes\n")
+    with pytest.raises(validate.ValidationError, match="no source.*bad weeks"):
+        coaches.load(bad)
+
+
+def test_csv_head_coaches_override_the_schedule():
+    rows = [[2024, "CHI", "HC", "A", 1, 12, None, None, [], True], [2024, "CHI", "HC", "B", 13, None, None, None, [], True]]
+    fixed = coaches.correct_heads(2024, [{"team": "CHI", "head_coaches": [["A", 1, 18]]}, {"team": "BUF", "head_coaches": [["C", 1, 18]]}], rows)
+    heads = [r[:6] for r in coaches.table({2024: fixed}, rows)["rows"]]
+    assert heads == [[2024, "CHI", "HC", "A", 1, 12], [2024, "CHI", "HC", "B", 13, None], [2024, "BUF", "HC", "C", 1, None]]
+
+
+def test_head_coach_stints():
+    schedule = pl.DataFrame({
+        "gameday": ["2025-09-07", "2025-09-14"], "week": [1, 2], "home_team": ["BUF"] * 2, "away_team": ["MIA"] * 2,
+        "home_coach": ["A", "A"], "away_coach": ["B", "C"], "home_score": [1, 1],
+    })
+    assert teams.head_coaches(schedule) == {"BUF": [["A", 1, 2]], "MIA": [["B", 1, 1], ["C", 2, 2]]}
+
+
+def test_kickoff_hour_handles_time_zones():
+    assert weather.kickoff_hour("2025-09-07", "13:00").isoformat() == "2025-09-07T17:00:00+00:00"  # daylight time
+    assert weather.kickoff_hour("2025-12-07", "20:20").isoformat() == "2025-12-08T01:00:00+00:00"  # standard time, next day
+
+
+def test_weather_gaps_are_estimated_and_flagged(monkeypatch):
+    rows = pl.DataFrame({
+        "game_id": ["gap", "known", "dome", "future"], "temp": [None, 70, None, None], "wind": [None, 5, None, None],
+        "roof": ["outdoors", "outdoors", "dome", "outdoors"], "home_score": [1, 1, 1, None], "stadium_id": ["GNB00"] * 4,
+        "gameday": ["2025-12-07"] * 4, "gametime": ["13:00"] * 4,
+    })
+    asked = []
+    monkeypatch.setattr(weather, "_request", lambda url, games, hourly: [asked.append(g["game_id"]) or {"temperature_2m": 20.6, "wind_speed_10m": 9.4} for g in games])
+    known = {}
+    filled, error = weather.fill_gaps(rows, known)
+    assert asked == ["gap"] and error is None and known == {"gap": [21, 9]}
+    assert filled["temp"].to_list() == [21, 70, None, None] and filled["weather_est"].to_list() == [True, False, False, False]
+
+
+def test_weather_outage_leaves_gaps_and_keeps_last_forecast(monkeypatch):
+    def down(*_):
+        raise weather.requests.ConnectionError
+    monkeypatch.setattr(weather, "_request", down)
+    g = {"game_id": "g", "home_score": None, "roof": "outdoors", "stadium_id": "GNB00", "gameday": "2025-12-07", "gametime": "13:00"}
+    now = datetime(2025, 12, 5, tzinfo=timezone.utc)
+    assert weather.forecasts([g], {"g": {"temp": 30}}, now) == ({"g": {"temp": 30}}, "ConnectionError")

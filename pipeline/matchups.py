@@ -51,7 +51,7 @@ def mean(games: list[dict], key: str) -> float | None:
     return round(sum(values) / len(values), 3) if values else None
 
 
-def build(schedule, depth, injuries, season: int, games_of) -> dict:
+def build(schedule, depth, injuries, season: int, games_of, forecasts: dict) -> dict:
     """games_of(player_id) returns every logged game, oldest first, as dicts with a 'season'."""
     week = current_week(schedule)
     chart = depth_chart(depth)
@@ -70,7 +70,7 @@ def build(schedule, depth, injuries, season: int, games_of) -> dict:
         for position, rank, player_id, name in chart.get(team, []):
             if rank > STARTERS.get(position, 0):
                 continue
-            games = games_of(player_id)
+            games = games_of(player_id) or []
             now = [g for g in games if g["season"] == season and g["type"] == "REG"]
             # History excludes this week's game, so a finished game never counts as its own history.
             past = [g for g in games if g["opp"] == opponent and not (g["season"] == season and g["week"] == week)]
@@ -89,7 +89,7 @@ def build(schedule, depth, injuries, season: int, games_of) -> dict:
             "id": g["game_id"], "kickoff": kickoff.isoformat(), "time_known": bool(g["gametime"]), "stage": g["game_type"],
             "home": g["home_team"], "away": g["away_team"], "home_score": g["home_score"], "away_score": g["away_score"],
             "neutral": g["location"] == "Neutral", "spread": g["spread_line"], "total": g["total_line"],
-            "home_implied": home_total, "away_implied": away_total, "roof": g["roof"], "stadium": g["stadium"],
+            "home_implied": home_total, "away_implied": away_total, "roof": g["roof"], "weather": forecasts.get(g["game_id"]), "stadium": g["stadium"],
             "home_players": players(g["home_team"], g["away_team"]), "away_players": players(g["away_team"], g["home_team"]),
         })
     return {"season": season, "week": week, "games": games, "injuries": reports}
