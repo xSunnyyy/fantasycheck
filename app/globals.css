@@ -106,3 +106,24 @@
 .panel table th:last-child > button { padding-right: 20px; }
 .panel thead :is(th, td) { color: var(--muted); font-size: 13px; font-weight: 600; background: var(--sheet); }
 .panel tbody tr:hover > :is(td, th) { background: var(--band); }
+
+/* Compare: one table, equal player columns, names that stay in view while scrolling. */
+.versus { position: relative; overflow-x: auto; }
+.versus table { width: 100%; table-layout: fixed; }
+.versus col.label { width: 30%; }
+.versus thead :is(th, td) { position: sticky; top: 0; z-index: 1; padding: 16px 10px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.versus thead .name { font-size: 17px; }
+.versus tbody th { padding: 9px 10px; text-align: left; font-weight: 500; line-height: 1.3; }
+.versus tbody td { padding: 9px 10px; text-align: center; font-size: 17px; line-height: 1.3; }
+.versus tbody tr:not(.group) + tr > * { border-top: 1px solid var(--line); }
+.versus .group > th { padding-top: 28px; padding-bottom: 8px; font-size: 16px; font-weight: 700; }
+.versus tbody .group:hover > th { background: none; }
+.versus .best { font-weight: 800; }
+.versus tbody:last-child tr:last-child > * { padding-bottom: 18px; }
+@media (min-width: 900px) { .versus { overflow: clip; } } /* clip keeps the sticky names working */
+@media (max-width: 899px) {
+  .versus col.label { width: 116px; }
+  .versus table { min-width: calc(116px + var(--players, 2) * 104px); }
+  .versus tbody tr:not(.group) > th, .versus thead td { position: sticky; left: 0; background: var(--sheet); }
+  .versus thead .name { font-size: 15px; }
+}
