@@ -4,7 +4,7 @@ import { FORMATS, getJson, useFormat, useLoad } from "@/lib/client";
 import { staff, useCoaches } from "@/lib/coaches";
 import { traits } from "@/lib/ranks";
 import { formatDay, type Index, type Movement, type Row, type TeamSeason, type Usage } from "@/lib/types";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import SortableTable, { type Column } from "./SortableTable";
 
 const KINDS: [string, string][] = [["All", "All moves"], ["trade", "Trades"], ["other", "Signings and others"], ["rookie", "Rookies"]];
@@ -13,7 +13,7 @@ const pair = (key: keyof Usage, label: string, title: string, format: Column["fo
   { key: `before_${key}`, label: `${label} before`, title: `${title}, before the move`, format }, { key: `after_${key}`, label: `${label} after`, title: `${title}, with the new team this season`, format },
 ];
 
-export default function MovementView({ index }: { index: Index }) {
+export default function MovementView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const [season, setSeason] = useState(index.season);
   const [kind, setKind] = useState("All");
   const [position, setPosition] = useState("All");
@@ -38,14 +38,13 @@ export default function MovementView({ index }: { index: Index }) {
 
   return (
     <>
-      <h1>Movement</h1>
+      <Head title="Movement" updated={updated}><ScoringToggle /></Head>
       <div className="flex flex-wrap gap-4">
         <Select label="Season" value={String(season)} onChange={(v) => setSeason(Number(v))} options={[index.season, ...index.history_seasons.slice(1).reverse()].map(String)} />
         <Select label="Move" value={kind} onChange={setKind} options={KINDS} />
         <Select label="Position" value={position} onChange={setPosition} options={["All", "QB", "RB", "FB", "WR", "TE", "K"]} />
         <Select label="New team" value={team} onChange={setTeam} options={["All", ...(data?.[1] ?? []).map((t) => t.team)]} />
       </div>
-      <ScoringToggle />
       <p className="max-w-[80ch] text-sm text-muted">
         Regular-season averages per game. Before is the last season played, or earlier this season for a midseason move. Vacated shows how much of the new team’s
         targets and carries last season went to players who haven’t played for it this season.

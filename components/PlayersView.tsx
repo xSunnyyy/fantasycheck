@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useFormat, usePlayers } from "@/lib/client";
 import { TEAM_COLORS } from "@/lib/teams";
 import type { Index } from "@/lib/types";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import SortableTable from "./SortableTable";
 
-export default function PlayersView({ index }: { index: Index }) {
+export default function PlayersView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const { data, failed } = usePlayers();
   const [format] = useFormat();
   const [position, setPosition] = useState("All");
@@ -23,10 +23,7 @@ export default function PlayersView({ index }: { index: Index }) {
 
   return (
     <>
-      <div className="grid gap-1">
-        <h1>Players</h1>
-        <p>{index.season} regular season through week {index.through_week}. Open a player for every season since 2016.</p>
-      </div>
+      <Head title="Players" updated={updated} note={`${index.season} regular season through week ${index.through_week}. Open a player for every season since 2016.`} />
       <div className="flex flex-wrap items-end gap-4">
         <Select label="Position" value={position} onChange={setPosition} options={["All", "QB", "RB", "FB", "WR", "TE", "K"]} />
         <Select label="Team" value={team} onChange={setTeam} options={["All", ...Object.keys(TEAM_COLORS)]} />

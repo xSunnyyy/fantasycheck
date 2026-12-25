@@ -7,18 +7,19 @@ import { changeNote, useCoaches } from "@/lib/coaches";
 import { useRatings, type Rating } from "@/lib/ratings";
 import { rankAllowed, rankMetric } from "@/lib/ranks";
 import { formatForecast, formatKickoff, formatSpread, formatTime, type Game, type Index, type Injury, type MatchupPlayer, type TeamSeason, type Week } from "@/lib/types";
-import { Loading, ScoringToggle } from "./Controls";
+import { Head, Loading, ScoringToggle } from "./Controls";
+import Sides from "./Game";
 import Team from "./Team";
 
 const SMALL = 5;
-const cell = "border-t border-line px-2.5 py-1.5 whitespace-nowrap";
+const cell = "border-t border-line px-2.5 py-2.5 whitespace-nowrap";
 const pick = (groups: { metrics: Metric[] }[], ...keys: string[]) => keys.map((k) => groups.flatMap((g) => g.metrics).find((m) => m.key === k)!);
 const ON_OFFENSE = pick(OFFENSE, "off_pace", "off_plays", "off_neutral_pass_rate", "off_epa_play", "off_play_action_rate", "off_motion_rate", "off_personnel_11_rate", "off_personnel_12_rate", "off_pressure_rate");
 const ON_DEFENSE = pick(DEFENSE, "def_epa_pass", "def_epa_rush", "def_blitz_rate", "def_hit_rate", "def_pressure_rate", "def_man_rate", "def_cover1_rate", "def_cover2_rate", "def_cover3_rate", "def_cover4_rate", "def_nickel_rate", "def_light_box_rate");
 const roofs: Record<string, string> = { outdoors: "Outdoors", open: "Roof open", dome: "Dome", closed: "Roof closed" };
 
 const Heads = ({ labels }: { labels: string[] }) => (
-  <thead className="bg-band"><tr>{labels.map((l, i) => <th key={l} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{l}</th>)}</tr></thead>
+  <thead><tr>{labels.map((l, i) => <th key={l} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{l}</th>)}</tr></thead>
 );
 
 function Players({ team, opponent, players, season, injuries, ratings }: {
@@ -30,7 +31,7 @@ function Players({ team, opponent, players, season, injuries, ratings }: {
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2><Team team={team} /> players against <Team team={opponent} /></h2>
-      <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={`${team} players`}>
+      <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={`${team} players`}>
         <table className="w-full text-sm">
           <Heads labels={["Player", "Projected", "Status", "Per game", "Last 4", "Snap %", "Tgt share", `${opponent} allows to position`, `History vs ${opponent}`]} />
           <tbody>
@@ -67,7 +68,7 @@ function Tendencies({ title, metrics, game, now, before }: { title: string; metr
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2>{title}</h2>
-      <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={title}>
+      <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={title}>
         <table className="w-full text-sm">
           <Heads labels={["Tendency", game.away, game.home, "League average"]} />
           <tbody>
@@ -75,7 +76,7 @@ function Tendencies({ title, metrics, game, now, before }: { title: string; metr
               const values = [game.away, game.home].map((t) => rankMetric(m, t, now, before));
               return (
                 <tr key={m.key}>
-                  <th scope="row" className={`${cell} text-left font-semibold`} title={m.help}>{m.label}{values[0].estimate && <span className="ml-2 bg-band px-1 text-xs">Estimate</span>}</th>
+                  <th scope="row" className={`${cell} text-left font-semibold`} title={m.help}>{m.label}{values[0].estimate && <span className="ml-2 pill">Estimate</span>}</th>
                   {values.map((v, i) => <td key={i} className={`${cell} text-right`}>{formatMetric(m, v.value)}{v.rank && <span className="text-muted">, rank {v.rank}</span>}</td>)}
                   <td className={`${cell} text-right`}>{formatMetric(m, values[0].average)}</td>
                 </tr>
@@ -88,7 +89,7 @@ function Tendencies({ title, metrics, game, now, before }: { title: string; metr
   );
 }
 
-export default function MatchupsView({ index }: { index: Index }) {
+export default function MatchupsView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const wanted = useSearchParams().get("game");
   const { data, failed } = useLoad("matchups", () => Promise.all([
     getJson<Week>("week.json"), getJson<TeamSeason[]>(`teams/${index.season}.json`),
@@ -96,10 +97,10 @@ export default function MatchupsView({ index }: { index: Index }) {
   ]));
   const coaches = useCoaches().data;
   const rated = useRatings();
-  if (!data) return <><h1>Matchups</h1><Loading failed={failed} what="matchups" /></>;
+  if (!data) return <><Head title="Matchups" updated={updated} /><Loading failed={failed} what="matchups" /></>;
   const [week, now, before] = data;
   const game = week.games.find((g) => g.id === wanted) ?? week.games[0];
-  if (!game) return <><h1>Matchups</h1><p>No games are scheduled yet.</p></>;
+  if (!game) return <><Head title="Matchups" updated={updated} /><p>No games are scheduled yet.</p></>;
   const current = rated.data?.week === week.week && rated.data.season === week.season;
   const ratings = rated.data ? (current ? rated.data.rows : []) : rated.failed ? [] : null;
   const reports = [game.away, game.home].map((team) => ({ team, list: week.injuries[team] ?? [] }));
@@ -113,22 +114,24 @@ export default function MatchupsView({ index }: { index: Index }) {
   ];
   return (
     <>
-      <h1>Matchups, week {week.week}</h1>
+      <Head title={`Week ${week.week} matchups`} updated={updated}><ScoringToggle /></Head>
       <nav aria-label="Games" className="flex flex-wrap gap-1.5">
         {week.games.map((g) => (
           <Link
             key={g.id} href={`/matchups?game=${g.id}`} scroll={false} aria-current={g.id === game.id ? "true" : undefined}
-            className={`flex min-h-11 items-center border border-line px-3 text-sm ${g.id === game.id ? "on" : "bg-sheet"}`}
+            className={`control flex items-center !px-3 !text-sm ${g.id === game.id ? "!bg-[var(--on)] !text-[var(--on-ink)]" : ""}`}
           >
             {g.away} {g.neutral ? "vs" : "at"} {g.home}
           </Link>
         ))}
       </nav>
+      <div className="panel grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-5 p-5 md:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-2.5"><Sides game={game} />{game.home_implied !== null && game.home_score === null && <p className="text-[13px] text-muted">Points betting lines expect.</p>}</div>
       <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      </div>
       {game.weather && <p className="text-sm text-muted">Forecast from Open-Meteo, made {formatTime(game.weather.made)}. Forecasts more than a few days out are rough.</p>}
-      <ScoringToggle />
       <p className="max-w-[80ch] text-sm text-muted">
         Main players come from the latest depth chart. Projected points are this site’s Estimate for this week, the same as in <Link className="link" href="/rankings">Rankings</Link>. Only expected regulars are rated. For points allowed, rank 1 gives up the most and is the easiest matchup. History against an opponent
         covers 2016 onward and includes playoffs. Fewer than {SMALL} games says very little.
@@ -148,11 +151,11 @@ export default function MatchupsView({ index }: { index: Index }) {
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
           {reports.map(({ team, list }) => (
             <div key={team} className="grid gap-1">
-              <h3 className="font-bold"><Team team={team} /></h3>
+              <h3><Team team={team} /></h3>
               {list.length === 0 ? <p className="text-sm">No players listed.</p> : (
-                <ul className="border border-line bg-sheet text-sm">
+                <ul className="panel text-sm">
                   {list.map((i) => (
-                    <li key={i.id} className="flex flex-wrap justify-between gap-x-3 border-t border-line px-2.5 py-1.5 first:border-t-0">
+                    <li key={i.id} className="flex flex-wrap justify-between gap-x-3 border-t border-line px-5 py-2.5 first:border-t-0">
                       <span><strong>{i.name}</strong> {i.position}</span>
                       <span>{[i.injury, i.status ?? "No game status yet", i.practice?.toLowerCase()].filter(Boolean).join(", ")}</span>
                     </li>

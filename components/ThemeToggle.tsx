@@ -7,8 +7,8 @@ export default function ThemeToggle() {
     localStorage.setItem("theme", next);
   }
   return (
-    <button onClick={toggle} aria-label="Theme: switch between light and dark theme" className="min-h-11 cursor-pointer border border-line px-2 text-sm sm:px-3">
-      Theme
+    <button onClick={toggle} aria-label="Switch between light and dark theme" title="Light or dark theme" className="control grid w-11 shrink-0 place-items-center !p-0">
+      <svg aria-hidden width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
     </button>
   );
 }

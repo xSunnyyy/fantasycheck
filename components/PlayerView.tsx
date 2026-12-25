@@ -5,12 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
 import { callers, people, staff, useCoaches } from "@/lib/coaches";
-import { change, percent, propLines, signed, useRatings } from "@/lib/ratings";
+import { change, percent, propLines, useRatings } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import { RelatedNews } from "./News";
+import { Delta, Field } from "./Projection";
 import { Reasons } from "./RankingsView";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
@@ -114,14 +115,14 @@ function Timeline({ data, season }: { data: PlayerData; season: number }) {
       return { season: Number(y), team, span: teams.length === 1 ? "" : at.length ? `weeks ${at[0]} to ${at.at(-1)}` : "hasn’t played yet" };
     });
   });
-  const cell = "border-t border-line px-2.5 py-1.5 align-top";
+  const cell = "border-t border-line px-2.5 py-2.5 align-top";
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2>Teams and coaches</h2>
       {!coaches ? <p>Loading coaches…</p> : (
-        <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label="Teams and coaches by season">
+        <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label="Teams and coaches by season">
           <table className="w-full text-sm">
-            <thead className="bg-band text-left"><tr>{["Season", "Team", "Trades", "Head coach", "Offensive coordinator", "Called the offense"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
+            <thead className="text-left"><tr>{["Season", "Team", "Trades", "Head coach", "Offensive coordinator", "Called the offense"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
             <tbody>
               {stints.map((s) => (
                 <tr key={`${s.season}${s.team}`} className="whitespace-nowrap">
@@ -155,25 +156,28 @@ function WeekRating({ id }: { id: string }) {
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2>Week {data.week} rating, {rating.home < 0 ? "at" : "vs"} {rating.opp}</h2>
       {rating.status === "Out" ? <p><strong className="text-warn">Out</strong>, so not rated.</p> : (
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 border border-line bg-sheet p-3">
+        <>
+        <Field title={`${rating.points[f].toFixed(1)} projected`} note={`${FORMATS[format]} points, Estimate. The bar shows the likely range and the pylon marks the projection.`} rows={[{
+          key: id, id, name: rating.name, team: rating.team, points: rating.points[f], low: rating.low[f], high: rating.high[f], detail: rating.status ?? `${rating.position} ${rating.home < 0 ? "at" : "vs"} ${rating.opp}`,
+        }]} />
+        <div className="panel grid gap-5 p-5">
           <dl className="flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
-            <div><dt>Projected, {FORMATS[format]}</dt><dd>{rating.points[f].toFixed(1)} <span className="bg-band px-1 text-xs">Estimate</span></dd></div>
-            <div><dt>Low to high</dt><dd>{rating.low[f].toFixed(1)} to {rating.high[f].toFixed(1)}</dd></div>
             <div><dt>Rank</dt><dd>{rating.position}{better + 1}</dd></div>
-            <div><dt>Since week {data.before.week ?? "before"}</dt><dd>{moved === null ? missing : signed(moved)}</dd></div>
-            {rating.td !== undefined && <div><dt>Chance of a TD{rating.position === "QB" && ", rushing"}</dt><dd>{percent(rating.td)} <span className="bg-band px-1 text-xs">Estimate</span></dd></div>}
+            <div><dt>Since week {data.before.week ?? "before"}</dt><dd>{moved === null ? missing : <Delta value={moved} />}</dd></div>
+            {rating.td !== undefined && <div><dt>Chance of a TD{rating.position === "QB" && ", rushing"}</dt><dd>{percent(rating.td)} <span className="pill">Estimate</span></dd></div>}
             {rating.position !== "K" && <div><dt>DraftKings lines</dt><dd>{propLines(rating) ?? missing}</dd></div>}
             {rating.status && <div><dt>Injury report</dt><dd className="text-warn">{rating.status}</dd></div>}
           </dl>
-          <div className="text-sm"><Reasons rating={rating} /></div>
+          <Reasons rating={rating} />
         </div>
+        </>
       )}
       <p className="text-sm text-muted">The range covers the middle 6 in 10 past results. The + and − figures are half-PPR points against a typical regular. <Link className="link" href="/status#tests">How it tested</Link></p>
     </section>
   );
 }
 
-export default function PlayerView({ index }: { index: Index }) {
+export default function PlayerView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const id = useSearchParams().get("id");
   const list = usePlayers();
   const player = list.data?.find((p) => p.id === id);
@@ -198,14 +202,13 @@ export default function PlayerView({ index }: { index: Index }) {
 
   return (
     <>
-      <div className="grid gap-1">
-        <h1>{player.name}</h1>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
+      <Head title={player.name} updated={updated}>
+        <Link className="control flex items-center" href={`/compare?ids=${player.id}`}>Compare with other players</Link>
+        <ScoringToggle />
+      </Head>
+        <dl className="panel p-5 flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
-        <Link className="link mt-2 justify-self-start" href={`/compare?ids=${player.id}`}>Compare with other players</Link>
-      </div>
-      <ScoringToggle />
       <WeekRating id={player.id} />
       <RelatedNews player={player.id} />
       {!data ? <Loading failed={failed} what="stats" /> : years.length === 0 ? <p>No NFL games with an offensive snap or a recorded stat yet.</p> : (

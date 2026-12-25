@@ -3,10 +3,10 @@ import { useState } from "react";
 import { getJson, useLoad } from "@/lib/client";
 import { DEFENSE, OFFENSE, type Metric } from "@/lib/metrics";
 import type { Index, Row, TeamSeason } from "@/lib/types";
-import { Loading, Select } from "./Controls";
+import { Head, Loading, Select } from "./Controls";
 import SortableTable from "./SortableTable";
 
-export default function TeamsView({ index }: { index: Index }) {
+export default function TeamsView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const [season, setSeason] = useState(String(index.season));
   const [side, setSide] = useState("offense");
   const { data, failed } = useLoad(season, () => getJson<TeamSeason[]>(`teams/${season}.json`));
@@ -16,7 +16,7 @@ export default function TeamsView({ index }: { index: Index }) {
   const shown = metrics.filter((m) => !unavailable.includes(m));
   return (
     <>
-      <div className="grid gap-1"><h1>Teams</h1><p>Regular-season tendencies. Open a team for ranks, coaches and depth chart.</p></div>
+      <Head title="Teams" updated={updated} note="Regular-season tendencies. Open a team for ranks, coaches and depth chart." />
       <div className="flex flex-wrap gap-4">
         <Select label="Season" value={season} onChange={setSeason} options={[index.season, ...[...index.history_seasons].reverse()].map(String)} />
         <Select label="Side" value={side} onChange={setSide} options={[["offense", "Offense"], ["defense", "Defense"]]} />

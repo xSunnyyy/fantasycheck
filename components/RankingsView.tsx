@@ -4,67 +4,108 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, useFormat, usePlayers } from "@/lib/client";
 import { useNotes } from "@/lib/news";
-import { change, rankBoard, signed, SMALL_SAMPLE, useDraft, useRatings, type Rating } from "@/lib/ratings";
+import { change, percent, rankBoard, signed, SMALL_SAMPLE, useDraft, useRatings, type Rating } from "@/lib/ratings";
 import type { Row } from "@/lib/types";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Segments, Select } from "./Controls";
 import { NOTE_HELP, NoteList } from "./News";
+import { Delta, Scale, Strip, Who } from "./Projection";
 import SortableTable from "./SortableTable";
+import Team from "./Team";
 
 const FLEX = ["RB", "WR", "TE"];
-const POSITIONS: [string, string][] = [["Flex", "RB, WR and TE"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["K", "K"], ["DST", "DST"]];
+const POSITIONS: [string, string][] = [["Flex", "Flex"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["K", "K"], ["DST", "DST"]];
 
 export function Reasons({ rating }: { rating: Rating }) {
   return (
-    <ul className="grid gap-0.5">
-      {rating.reasons.map(([points, text]) => <li key={text}>{points !== 0 && <strong className="inline-block w-12">{signed(points)}</strong>}{text}</li>)}
-      {rating.games < SMALL_SAMPLE && <li className="text-warn">Small sample: {rating.games} NFL {rating.games === 1 ? "game" : "games"}</li>}
+    <ul className="grid gap-x-7 gap-y-2 md:grid-cols-2">
+      {rating.reasons.map(([points, text]) => (
+        <li key={text} className="grid grid-cols-[44px_minmax(0,1fr)] gap-3">
+          <strong className={points > 0 ? "text-up" : points < 0 ? "text-down" : ""}>{points !== 0 && signed(points)}</strong><span>{text}</span>
+        </li>
+      ))}
+      {rating.games < SMALL_SAMPLE && <li className="font-semibold text-warn">Small sample: {rating.games} NFL {rating.games === 1 ? "game" : "games"}</li>}
     </ul>
   );
 }
 
-function Weekly() {
+const SORTS = { points: "Projected", change: "Change", td: "TD chance" };
+type Sort = keyof typeof SORTS;
+const LIMIT = 60;
+
+function Weekly({ position }: { position: string }) {
   const { data, failed } = useRatings();
   const [format] = useFormat();
-  const [position, setPosition] = useState("Flex");
   const notes = useNotes();
+  const [sort, setSort] = useState<{ key: Sort; up: boolean }>({ key: "points", up: false });
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const [all, setAll] = useState(false);
   if (!data) return <Loading failed={failed} what="ratings" />;
   const f = FORMAT_INDEX[format];
   const list = data.rows.filter((r) => (position === "Flex" ? FLEX.includes(r.position) : r.position === position));
-  const playing = list.filter((r) => r.status !== "Out").sort((a, b) => b.points[f] - a.points[f]);
+  const simple = position === "K" || position === "DST"; // no change or touchdown chance is worked out for these
+  const ranked = list.filter((r) => r.status !== "Out").sort((a, b) => b.points[f] - a.points[f])
+    .map((r, i) => ({ r, rank: i + 1, points: r.points[f], change: change(r, data.before, f), td: r.td ?? null }));
+  const key = simple ? "points" : sort.key;
+  const rows = [...ranked].sort((a, b) => {
+    if (a[key] === null || b[key] === null) return Number(a[key] === null) - Number(b[key] === null); // missing values always last
+    return (sort.up ? 1 : -1) * (a[key] - b[key]) || a.rank - b.rank;
+  });
   const out = list.filter((r) => r.status === "Out");
   const byId = new Map(list.map((r) => [r.id, r]));
   const shown = notes.filter((n) => byId.has(n.player_id));
-  const rows: Row[] = playing.map((r, i) => ({
-    id: r.id, name: r.name, rank: i + 1, position: r.position, team: r.team, game: `${r.home < 0 ? "at" : "vs"} ${r.opp}`, status: r.status ?? "No report",
-    points: r.points[f], range: `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}`, change: change(r, data.before, f), td: r.td ?? null,
-  }));
   return (
     <>
-      <div className="flex flex-wrap items-end gap-4">
-        <Select label="Position" value={position} onChange={setPosition} options={POSITIONS} />
-        {position !== "QB" && position !== "K" && position !== "DST" && <ScoringToggle />}
-      </div>
-      <p className="max-w-[80ch] text-sm text-muted">
-        Every number is an Estimate from past games, betting lines, player props and official reports. The range covers the middle 6 in 10 results from past seasons.
-        Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position.
-        {position !== "K" && position !== "DST" && ` TD chance is for a ${position === "QB" ? "rushing" : "rushing or receiving"} touchdown and is not a sportsbook’s number.`} <Link className="link" href="/status#tests">How it tested</Link>
-      </p>
       {rows.length === 0 ? <p>No games left to rate this season.</p> : (
-        <SortableTable
-          key={position + format} caption={`Week ${data.week} ratings`} sortBy="rank" rows={rows} limit={60}
-          columns={[
-            { key: "name", label: "Player", format: position === "DST" ? "text" : "player" }, { key: "rank", label: "Rank" }, { key: "points", label: "Projected", title: `Projected points${position === "QB" || position === "K" || position === "DST" ? "" : `, ${FORMATS[format]}`}`, format: "decimal" },
-            { key: "range", label: "Low to high", format: "text" }, ...(position === "K" || position === "DST" ? [] : [
-              { key: "td", label: "TD chance", title: position === "QB" ? "Chance of a rushing touchdown" : "Chance of a rushing or receiving touchdown", format: "percent" as const },
-              { key: "change", label: "Change", format: "change" as const },
-            ]),
-            { key: "position", label: "Pos", format: "text" }, { key: "team", label: "Team", format: "team" }, { key: "game", label: "Game", format: "text" },
-            { key: "status", label: "Injury report", format: "text" },
-            { key: "why", label: "Why", format: "text", render: (row) => <Reasons rating={byId.get(String(row.id))!} /> },
-          ]}
-        />
+        <section aria-label={`Week ${data.week} rankings`} className="panel px-4 pt-2 pb-3 min-[900px]:px-6">
+          <div className="rank head text-[13px] font-semibold text-muted">
+            <span className="hidden min-[900px]:block" /><span className="hidden min-[900px]:block" />
+            <span className="mr-auto min-[900px]:mr-0">Player</span><span className="hidden min-[900px]:block"><Scale /></span>
+            {(Object.keys(SORTS) as Sort[]).filter((k) => !simple || k === "points").map((k) => (
+              <button key={k} type="button" aria-pressed={key === k} onClick={() => setSort({ key: k, up: key === k && !sort.up })} className={`min-h-11 cursor-pointer text-right whitespace-nowrap hover:text-ink ${key === k ? "font-bold text-ink" : ""}`}>
+                {SORTS[k]}{key === k && <><span aria-hidden> {sort.up ? "▴" : "▾"}</span><span className="sr-only">, {sort.up ? "lowest" : "highest"} first</span></>}
+              </button>
+            ))}
+          </div>
+          <ol>
+            {(all ? rows : rows.slice(0, LIMIT)).map(({ r, rank, ...row }) => {
+              const open = opened[r.id] ?? rank === 1;
+              return (
+                <li key={r.id} className="border-t border-line">
+                  <div className="rank">
+                    <span className="font-semibold text-muted">{rank}</span>
+                    <Team team={r.team} large />
+                    <Who id={r.id} name={r.name}>{r.position} {r.home < 0 ? "at" : "vs"} {r.opp}{r.status && <strong className="font-semibold text-warn">, {r.status}</strong>}</Who>
+                    <Strip points={row.points} low={r.low[f]} high={r.high[f]} />
+                    <span className="number text-right"><span className="sr-only">Projected </span>{row.points.toFixed(1)}</span>
+                    {simple ? <><span className="moved" /><span className="td" /></> : (
+                      <>
+                        <span className="moved text-right"><span className="sr-only">Change </span><Delta value={row.change} /></span>
+                        <span className="td text-right font-semibold"><span className="sr-only">TD chance </span>{row.td === null ? "Not available" : percent(row.td)}</span>
+                      </>
+                    )}
+                    <button type="button" aria-expanded={open} aria-label={`Why ${r.name}`} onClick={() => setOpened({ ...opened, [r.id]: !open })} className="grid size-11 cursor-pointer place-items-center rounded-xl text-muted hover:bg-band hover:text-ink">
+                      <svg aria-hidden width="14" height="9" viewBox="0 0 14 9" className={open ? "rotate-180" : ""}><path d="M1.5 1.5L7 7l5.5-5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                  </div>
+                  {open && (
+                    <div className="mb-3 grid gap-2 rounded-[18px] bg-band px-4 py-3.5 text-sm">
+                      {row.td !== null && <p className="min-[900px]:hidden"><strong>{percent(row.td)}</strong> chance of a touchdown</p>}
+                      <Reasons rating={r} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {!all && rows.length > LIMIT && <button className="control my-2" onClick={() => setAll(true)}>Show all {rows.length}</button>}
+        </section>
       )}
       {out.length > 0 && <p className="text-sm"><strong>Out, so not rated:</strong> {out.map((r) => `${r.name} (${r.team})`).join(", ")}.</p>}
+      <p className="max-w-[80ch] text-sm text-muted">
+        Every number is an Estimate from past games, betting lines, player props and official reports. The bar covers the middle 6 in 10 results from past seasons.
+        Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position.
+        {!simple && ` TD chance is for a ${position === "QB" ? "rushing" : "rushing or receiving"} touchdown and is not a sportsbook’s number.`} <Link className="link" href="/status#tests">How it tested</Link>
+      </p>
       {shown.length > 0 && (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <h2>Claude analysis</h2>
@@ -98,7 +139,6 @@ function Board({ season }: { season: number }) {
     <>
       <div className="flex flex-wrap items-end gap-4">
         <Select label="Position" value={position} onChange={setPosition} options={[["All", "All but K and DST"], ...POSITIONS.slice(1)]} />
-        <ScoringToggle />
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" className="size-5" checked={superflex} onChange={(e) => setSuperflex(e.target.checked)} /> Superflex
         </label>
@@ -134,17 +174,21 @@ function Board({ season }: { season: number }) {
   );
 }
 
-export default function RankingsView({ season, week }: { season: number; week: number }) {
+export default function RankingsView({ season, week, updated }: { season: number; week: number; updated: React.ReactNode }) {
   const draft = useSearchParams().get("view") === "draft";
+  const [position, setPosition] = useState("Flex");
   return (
     <>
-      <h1>{draft ? "Draft board" : `Week ${week} start ratings`}</h1>
-      <nav aria-label="Rankings" className="flex">
-        {[["/rankings", "This week", !draft], ["/rankings?view=draft", "Draft board", draft]].map(([href, label, on]) => (
-          <Link key={String(href)} href={String(href)} aria-current={on ? "page" : undefined} className={`-ml-px flex min-h-11 items-center border border-line px-4 first:ml-0 ${on ? "on" : "bg-sheet"}`}>{label}</Link>
-        ))}
-      </nav>
-      {draft ? <Board season={season} /> : <Weekly />}
+      <Head title={draft ? "Draft board" : "Rankings"} updated={updated}>
+        <nav aria-label="Rankings" className="segments">
+          {([["/rankings", `Week ${week}`, !draft], ["/rankings?view=draft", "Draft board", draft]] as const).map(([href, label, on]) => (
+            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={on ? "on" : ""}>{label}</Link>
+          ))}
+        </nav>
+        {!draft && <Segments label="Position" value={position} onChange={setPosition} options={POSITIONS} />}
+        {(draft || FLEX.includes(position) || position === "Flex") && <ScoringToggle />}
+      </Head>
+      {draft ? <Board season={season} /> : <Weekly key={position} position={position} />}
     </>
   );
 }

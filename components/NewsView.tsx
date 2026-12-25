@@ -3,10 +3,10 @@ import { useState } from "react";
 import { usePlayers } from "@/lib/client";
 import { TYPES, useNews, useNotes } from "@/lib/news";
 import { TEAM_COLORS } from "@/lib/teams";
-import { Loading, Select } from "./Controls";
+import { Head, Loading, Select } from "./Controls";
 import { NewsList, NOTE_HELP, NoteList } from "./News";
 
-export default function NewsView() {
+export default function NewsView({ updated }: { updated: React.ReactNode }) {
   const { data, failed } = useNews();
   const { data: players } = usePlayers();
   const notes = useNotes();
@@ -21,10 +21,7 @@ export default function NewsView() {
   const down = Object.entries(data?.feeds ?? {}).filter(([, error]) => error).map(([name]) => name);
   return (
     <>
-      <div className="grid gap-1">
-        <h1>News</h1>
-        <p className="max-w-[80ch]">Headlines from the last 14 days. Players and teams are tagged by rules, so some mentions are missed. Headlines never change a rating.</p>
-      </div>
+      <Head title="News" updated={updated} note="Headlines from the last 14 days. Players and teams are tagged by rules, so some mentions are missed. Headlines never change a rating." />
       {notes.length > 0 && (
         <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
           <h2>Claude analysis</h2>

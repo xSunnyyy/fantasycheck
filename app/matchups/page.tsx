@@ -6,8 +6,7 @@ import { getIndex } from "@/lib/data";
 export default function Page() {
   return (
     <>
-      <Suspense fallback={<p>Loading…</p>}><MatchupsView index={getIndex()} /></Suspense>
-      <Updated ids={["schedules", "stats", "injuries", "depth", "pbp", "ftn"]} />
+      <Suspense fallback={<p>Loading…</p>}><MatchupsView index={getIndex()} updated={<Updated ids={["schedules", "stats", "injuries", "depth", "pbp", "ftn"]} />} /></Suspense>
     </>
   );
 }

@@ -54,7 +54,7 @@ export type Coverage = {
 export const toRows = <T = Row>(columns: string[], rows: Value[][]): T[] =>
   rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])) as T);
 
-const eastern = (options: Intl.DateTimeFormatOptions) => (iso: string) =>
+export const eastern = (options: Intl.DateTimeFormatOptions) => (iso: string) =>
   new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", ...options });
 const full = eastern({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const kickoff = eastern({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

@@ -6,15 +6,15 @@ import { FORMAT_INDEX, getJson, useFormat, useLoad } from "@/lib/client";
 import { DEFENSE, formatMetric, OFFENSE } from "@/lib/metrics";
 import { callers, changeNote, people, staff, useCoaches } from "@/lib/coaches";
 import { rankAllowed, rankMetric, traits } from "@/lib/ranks";
-import { TEAM_COLORS } from "@/lib/teams";
+import { TEAM_COLORS, teamStyle } from "@/lib/teams";
 import type { Depth, Index, TeamSeason } from "@/lib/types";
 import { Names } from "./CoachesView";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import { RelatedNews } from "./News";
 
-const cell = "border-t border-line px-2.5 py-1.5 whitespace-nowrap";
+const cell = "border-t border-line px-2.5 py-2.5 whitespace-nowrap";
 
-export default function TeamView({ index }: { index: Index }) {
+export default function TeamView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const team = useSearchParams().get("id") ?? "";
   const [season, setSeason] = useState(index.season);
   const [format] = useFormat();
@@ -33,19 +33,19 @@ export default function TeamView({ index }: { index: Index }) {
   const groups = (title: string, list: typeof OFFENSE) => (
     <section className="grid grid-cols-[minmax(0,1fr)] content-start gap-2">
       <h2>{title}</h2>
-      <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={title}>
+      <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={title}>
         <table className="w-full text-sm">
           {list.map((g) => (
             <tbody key={g.title}>
-              <tr className="bg-band">
+              <tr className="bg-band text-[13px] text-muted">
                 {[g.title, team, "Rank", "League average"].map((h, i) => <th key={h} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{h}</th>)}
               </tr>
               {g.metrics.map((m) => {
                 const r = rankMetric(m, team, now!, before);
                 return (
                   <tr key={m.key}>
-                    <th scope="row" className="border-t border-line px-2.5 py-1.5 text-left font-semibold">
-                      {m.label}{r.estimate && <span className="ml-2 bg-band px-1 text-xs">Estimate</span>}
+                    <th scope="row" className="border-t border-line px-2.5 py-2.5 text-left font-semibold">
+                      {m.label}{r.estimate && <span className="ml-2 pill">Estimate</span>}
                       {m.help && <span className="block text-xs font-normal text-muted">{m.help}</span>}
                     </th>
                     <td className={`${cell} text-right`}>{formatMetric(m, r.value)}</td>
@@ -63,16 +63,13 @@ export default function TeamView({ index }: { index: Index }) {
 
   return (
     <>
-      <div className="grid gap-2">
-        <h1 className="flex items-center gap-3"><span aria-hidden className="h-9 w-3 ring-1 ring-line" style={{ background: TEAM_COLORS[team] }} />{team}</h1>
-        <div className="flex flex-wrap gap-4">
+      <Head title={<span className="inline-block rounded-[16px] px-4 py-2.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/.16)]" style={teamStyle(team)}>{team}</span>} updated={updated}>
           <Select label="Season" value={String(season)} onChange={(v) => setSeason(Number(v))} options={[index.season, ...[...index.history_seasons].reverse()].map(String)} />
-          <ScoringToggle />
-        </div>
-      </div>
+        <ScoringToggle />
+      </Head>
       {!row || !now ? <Loading failed={failed} what="team" /> : (
         <>
-          <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
+          <dl className="panel p-5 flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
             <div><dt>Record</dt><dd>{row.record.slice(0, row.record[2] ? 3 : 2).join("-")}</dd></div>
             {coaches && (
               <>
@@ -97,24 +94,24 @@ export default function TeamView({ index }: { index: Index }) {
             <section className="grid gap-2">
               <h2>Fantasy points allowed per game</h2>
               <p className="text-sm text-muted">Rank 1 allows the most.</p>
-              <table className="w-full border border-line bg-sheet text-sm">
-                <thead className="bg-band"><tr>{["Position", "Points", "Rank"].map((h, i) => <th key={h} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+              <div className="panel overflow-hidden"><table className="w-full text-sm">
+                <thead><tr>{["Position", "Points", "Rank"].map((h, i) => <th key={h} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
                 <tbody>
                   {["QB", "RB", "WR", "TE", "K"].map((p) => {
                     const a = rankAllowed(p, FORMAT_INDEX[format], team, now);
                     return <tr key={p}><th scope="row" className={`${cell} text-left`}>{p}</th><td className={`${cell} text-right`}>{a.value?.toFixed(1) ?? "Not available"}</td><td className={`${cell} text-right`}>{a.rank ?? "Not available"}</td></tr>;
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </section>
             {live && (
               <section className="grid gap-2">
                 <h2>Depth chart</h2>
-                <ul className="border border-line bg-sheet text-sm">
+                <ul className="panel text-sm">
                   {["QB", "RB", "FB", "WR", "TE", "K"].map((p) => {
                     const players = (depth?.[team] ?? []).filter(([position]) => position === p);
                     return players.length > 0 && (
-                      <li key={p} className="grid grid-cols-[3rem_minmax(0,1fr)] border-t border-line px-2.5 py-2 first:border-t-0">
+                      <li key={p} className="grid grid-cols-[3rem_minmax(0,1fr)] border-t border-line px-5 py-2.5 first:border-t-0">
                         <strong>{p}</strong>
                         <ol className="flex flex-wrap gap-x-4 gap-y-1">{players.map(([, rank, id, name]) => <li key={id}>{rank}. <Link className="link" href={`/player?id=${id}`}>{name}</Link></li>)}</ol>
                       </li>

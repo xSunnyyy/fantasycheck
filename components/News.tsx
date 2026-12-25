@@ -18,11 +18,11 @@ export function NewsList({ items, players, limit = 50 }: { items: Headline[]; pl
   const names = new Map((players ?? []).map((p) => [p.id, p.name]));
   return (
     <>
-      <ul className="border border-line bg-sheet text-sm">
+      <ul className="panel text-[15px]">
         {items.slice(0, all ? undefined : limit).map((i) => (
-          <li key={i.link + i.title} className="grid gap-0.5 border-t border-line px-2.5 py-2 first:border-t-0">
-            <span className="font-semibold"><Out href={i.link}>{i.title}</Out></span>
-            <span className="flex flex-wrap gap-x-4 text-muted">
+          <li key={i.link + i.title} className="grid gap-0.5 border-t border-line px-5 py-3 first:border-t-0">
+            <span className="font-[550]"><Out href={i.link}>{i.title}</Out></span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
               <span>{i.source}</span><span>{formatTime(i.time)}</span><span>{i.type}</span>
               {i.players.filter((p) => names.has(p)).map((p) => <Link key={p} className="link" href={`/player?id=${p}`}>{names.get(p)}</Link>)}
               {i.teams.map((t) => <Team key={t} team={t} link />)}
@@ -31,7 +31,7 @@ export function NewsList({ items, players, limit = 50 }: { items: Headline[]; pl
         ))}
       </ul>
       {!all && items.length > limit && (
-        <button className="min-h-11 cursor-pointer justify-self-start border border-line bg-sheet px-4" onClick={() => setAll(true)}>Show all {items.length}</button>
+        <button className="control justify-self-start" onClick={() => setAll(true)}>Show all {items.length}</button>
       )}
     </>
   );
@@ -40,15 +40,15 @@ export function NewsList({ items, players, limit = 50 }: { items: Headline[]; pl
 export function NoteList({ notes, players }: { notes: Note[]; players?: Pick<Player, "id" | "name">[] }) {
   const names = new Map((players ?? []).map((p) => [p.id, p.name]));
   return (
-    <ul className="border border-line bg-sheet text-sm">
+    <ul className="panel text-sm">
       {notes.map((n) => (
-        <li key={n.player_id} className="grid gap-1 border-t border-line px-2.5 py-2 first:border-t-0">
-          <span className="flex flex-wrap gap-x-4 font-semibold">
+        <li key={n.player_id} className="grid gap-1 border-t border-line px-5 py-3 first:border-t-0">
+          <span className="flex flex-wrap items-center gap-x-3 font-semibold">
             {names.has(n.player_id) && <Link className="link" href={`/player?id=${n.player_id}`}>{names.get(n.player_id)}</Link>}
-            <span>{IMPACT[n.impact]}</span><span className="font-normal text-muted">{n.confidence[0].toUpperCase() + n.confidence.slice(1)} confidence</span>
+            <span className={`pill ${n.impact}`}>{IMPACT[n.impact]}</span><span className="font-normal text-muted">{n.confidence[0].toUpperCase() + n.confidence.slice(1)} confidence</span>
           </span>
           <span className="max-w-[80ch]">{n.summary}</span>
-          <span className="flex flex-wrap gap-x-4 text-muted">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
             <span>Written {formatTime(n.created_at)}</span><span>Expires {formatTime(n.expires_at)}</span>
             {n.sources.map((s) => <Out key={s} href={s}>{s.split("/")[2].replace("www.", "")}</Out>)}
           </span>

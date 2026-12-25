@@ -23,6 +23,8 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - `freed_work` gives players the share of an absent teammate's work that matches their own. It fixed next-man-up RBs being projected 2.6 points too low. The TE test rejected it.
 - `ratings.json` keeps last week's projections in `before` for the change column.
 - My Team is saved in the browser under `my-team`, never on a server. Its rules (lineup, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
+- Design: projections are drawn on a football field (`Projection.tsx`: yard lines are points, the pylon is the projection). Colors and the shared classes (`field`, `panel`, `card`, `control`, `pill`, `tile`, `strip`) are in `app/globals.css`. Corners shrink with the job: field 32, panel 24, card 20, control 12, tile 8. The font is Mona Sans. Don't use `tabular-nums`: its zeros are slashed.
+- Under 70rem wide, `Header.tsx` swaps the menu for a bottom tab bar. `Head` puts the title, `Updated` line and controls on every page.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
 - `.github/workflows/data.yml` runs the schedule and commits to `main`.
 - `news.json` keeps 14 days of headlines with tags and the time each was first seen. A player tag needs a RotoWire ID, or a full name plus the player's team or position. Names that fail go to `unmatched/news.json`.

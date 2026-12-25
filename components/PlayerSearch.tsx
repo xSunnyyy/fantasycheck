@@ -21,6 +21,7 @@ export default function PlayerSearch({ label, onPick, exclude = [] }: { label: s
 
   return (
     <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setText(""); }}>
+      <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="pointer-events-none absolute top-3.5 left-3 text-muted"><circle cx="7" cy="7" r="5" /><path d="M11 11l3.5 3.5" /></svg>
       <input
         type="search" role="combobox" aria-label={label} placeholder={label} autoComplete="off"
         aria-expanded={matches.length > 0} aria-controls={id} aria-autocomplete="list"
@@ -32,19 +33,19 @@ export default function PlayerSearch({ label, onPick, exclude = [] }: { label: s
           else if (e.key === "Enter" && matches[active]) { e.preventDefault(); pick(matches[active]); }
           else if (e.key === "Escape") setText("");
         }}
-        className="min-h-11 w-full border border-line bg-page px-3 text-base placeholder:text-muted"
+        className="control w-full !pr-2 !pl-9 !text-base !font-normal placeholder:text-muted"
       />
-      <ul id={id} role="listbox" aria-label="Matching players" className={`absolute z-40 mt-1 w-full min-w-64 border border-ink bg-sheet ${matches.length ? "" : "hidden"}`}>
+      <ul id={id} role="listbox" aria-label="Matching players" className={`absolute right-0 z-50 mt-1.5 w-full min-w-72 rounded-2xl bg-sheet p-1.5 shadow-[0_12px_40px_rgb(4_24_26/.28)] ${matches.length ? "" : "hidden"}`}>
         {matches.map((p, i) => (
           <li
             key={p.id} id={`${id}-${i}`} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)}
-            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 ${i === active ? "on" : ""}`}
+            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 ${i === active ? "on" : ""}`}
           >
             <span>{p.name}</span><span className="text-sm">{p.position}, {p.team ?? `last played ${p.last}`}</span>
           </li>
         ))}
       </ul>
-      <p role="status" className={query && !matches.length ? "absolute z-40 mt-1 w-full border border-line bg-sheet p-3 text-sm" : "sr-only"}>
+      <p role="status" className={query && !matches.length ? "absolute right-0 z-50 mt-1.5 w-full min-w-56 rounded-2xl bg-sheet p-3 text-sm shadow-[0_12px_40px_rgb(4_24_26/.28)]" : "sr-only"}>
         {!query ? "" : failed ? "Players didn’t load. Reload the page." : !data ? "Loading players…" : matches.length ? `${matches.length} matches` : "No player matches that name."}
       </p>
     </div>

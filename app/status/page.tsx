@@ -1,28 +1,29 @@
+import { Head } from "@/components/Controls";
 import { getCoaches, getCoverage, getIndex, getModel, getNews, getStatus, getUnmatched, getUnmatchedNews, getWeather } from "@/lib/data";
 import type { Coach } from "@/lib/coaches";
 import { percent } from "@/lib/ratings";
 import type { PositionModel } from "@/lib/ratings";
 import { formatDay, formatTime, toRows, type Value } from "@/lib/types";
 
-const cell = "border-b border-line px-2.5 py-1.5 text-right whitespace-nowrap";
+const cell = "border-b border-line px-2.5 py-2.5 text-right whitespace-nowrap";
 
 function Grid({ caption, seasons, data, suffix = "" }: {
   caption: string; seasons: number[]; data: Record<string, Record<string, number | null>>; suffix?: string;
 }) {
   return (
-    <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
+    <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="bg-band">
-            <th scope="col" className="sticky left-0 border-b border-line bg-band px-2.5 py-2 text-left">Source</th>
+          <tr>
+            <th scope="col" className="sticky left-0 border-b border-line bg-sheet px-2.5 py-2 text-left">Source</th>
             {seasons.map((s) => <th key={s} scope="col" className={cell}>{s}</th>)}
           </tr>
         </thead>
         <tbody>
           {Object.entries(data).map(([label, counts]) => (
             <tr key={label}>
-              <th scope="row" className="sticky left-0 max-w-40 border-b border-line bg-sheet px-2.5 py-1.5 text-left font-semibold">{label}</th>
+              <th scope="row" className="sticky left-0 max-w-40 border-b border-line bg-sheet px-2.5 py-2.5 text-left font-semibold">{label}</th>
               {seasons.map((s) => (
                 <td key={s} className={cell}>
                   {counts[s] ? `${counts[s].toLocaleString("en-US")}${suffix}` : <strong className="text-warn">None</strong>}
@@ -40,19 +41,19 @@ const words = (groups: string[] | undefined) => (groups?.length ? groups.map((g)
 
 function Tests({ caption, models, digits, miss = "Average miss" }: { caption: string; models: Record<string, Pick<PositionModel, "tests" | "seasons" | "used">>; digits: number; miss?: string }) {
   return (
-    <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
+    <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-band text-left"><tr>{["Position", "Method", miss, "Order", "Used"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
+        <thead className="text-left"><tr>{["Position", "Method", miss, "Order", "Used"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr></thead>
         {Object.entries(models).map(([position, m]) => (
           <tbody key={position} className="border-t-2 border-line">
             {m.tests.map((t, i) => (
               <tr key={t.name}>
-                {i === 0 && <th scope="rowgroup" rowSpan={m.tests.length} className="px-2.5 py-1 text-left align-top">{position}<span className="block font-normal text-muted">{m.seasons[0]} to {m.seasons[1]}</span></th>}
+                {i === 0 && <th scope="rowgroup" rowSpan={m.tests.length} className="px-2.5 py-1 text-left align-top !text-ink">{position}<span className="block font-normal text-muted">{m.seasons[0]} to {m.seasons[1]}</span></th>}
                 <td className="px-2.5 py-1 whitespace-nowrap">{t.name}</td>
                 <td className="px-2.5 py-1">{t.miss.toFixed(digits)}</td>
                 <td className="px-2.5 py-1">{t.order?.toFixed(3) ?? "Not tested"}</td>
-                <td className="px-2.5 py-1">{t.name === m.used && <strong className="on px-1">Used</strong>}</td>
+                <td className="px-2.5 py-1">{t.name === m.used && <strong className="pill on">Used</strong>}</td>
               </tr>
             ))}
           </tbody>
@@ -78,28 +79,28 @@ export default function StatusPage() {
   const names = (list: Coach[]) => list.map((c) => `${c.season} ${c.team} ${c.role}${c.name ? ` (${c.name})` : ""}`).join(", ");
   return (
     <>
-      <h1>Data status</h1>
+      <Head title="Data status" />
 
       <section className="grid gap-2">
         <h2>Sources in use, {season} season</h2>
-        <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label="Sources in use">
+        <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label="Sources in use">
           <table className="w-full text-sm">
-            <thead className="bg-band text-left">
+            <thead className="text-left">
               <tr>{["Source", "State", "Last updated by source", "Rows"].map((h) => <th key={h} scope="col" className="px-2.5 py-2">{h}</th>)}</tr>
             </thead>
             <tbody>
               {sources.map((s) => (
                 <tr key={s.id} className="border-t border-line">
-                  <th scope="row" className="px-2.5 py-1.5 text-left font-semibold">{s.label}</th>
-                  <td className="px-2.5 py-1.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? "Published after the season" : <strong className="text-warn">Stale: last update failed</strong>}</td>
-                  <td className="px-2.5 py-1.5">{formatTime(s.updated)}</td>
-                  <td className="px-2.5 py-1.5">{s.rows?.toLocaleString("en-US") ?? "Not available"}</td>
+                  <th scope="row" className="px-2.5 py-2.5 text-left font-semibold">{s.label}</th>
+                  <td className="px-2.5 py-2.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? "Published after the season" : <strong className="text-warn">Stale: last update failed</strong>}</td>
+                  <td className="px-2.5 py-2.5">{formatTime(s.updated)}</td>
+                  <td className="px-2.5 py-2.5">{s.rows?.toLocaleString("en-US") ?? "Not available"}</td>
                 </tr>
               ))}
               {probes.map((p) => (
                 <tr key={p.id} className="border-t border-line">
-                  <th scope="row" className="px-2.5 py-1.5 text-left font-semibold">{p.label}</th>
-                  <td className="px-2.5 py-1.5" colSpan={3}>
+                  <th scope="row" className="px-2.5 py-2.5 text-left font-semibold">{p.label}</th>
+                  <td className="px-2.5 py-2.5" colSpan={3}>
                     {p.state === "ok" ? "Working" : p.state === "partial" ? "Working. Past games are being filled in." : <strong className="text-warn">Not available ({p.error})</strong>}
                   </td>
                 </tr>
@@ -149,7 +150,7 @@ export default function StatusPage() {
           Each season was projected using earlier seasons only, including the choice of which inputs to keep. A method is used only if it beats every baseline on both measures.
           Average miss is in half-PPR points, lower is better. Order runs from 0, no better than chance, to 1, a perfect ranking.
         </p>
-        <h3 className="font-bold">Weekly ratings</h3>
+        <h3>Weekly ratings</h3>
         <Tests caption="Weekly rating tests" models={model.weekly} digits={2} />
         <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
           <li>
@@ -164,7 +165,7 @@ export default function StatusPage() {
           <li><strong>K and DST</strong> use a simple method: their own average pulled toward the league’s, plus betting lines, a roof for kickers, and what the opponent usually gives up to defenses.</li>
           <li>Weights were last fitted through week {model.trained_through[1]} of {model.trained_through[0]}. They are refitted when a new season starts.</li>
         </ul>
-        <h3 className="font-bold">Player props</h3>
+        <h3>Player props</h3>
         <p className="max-w-[75ch]">
           The weekly rating is then moved toward the player’s over/under lines, but only where that beat the model above on both measures. Kickers and defenses don’t use them.
         </p>
@@ -180,7 +181,7 @@ export default function StatusPage() {
           <li>Tests use each player’s opening line, so nothing from the game can leak in. Live ratings use the latest line, and a player without one keeps the model’s number.</li>
           <li>Lines come from DraftKings through ESPN’s public but undocumented odds data. If it stops working, the ratings fall back to the model alone.</li>
         </ul>
-        <h3 className="font-bold">Touchdown chance</h3>
+        <h3>Touchdown chance</h3>
         <p className="max-w-[75ch]">
           The chance that a player runs or catches a touchdown, if he plays. Passing touchdowns don’t count. It uses how often he has scored, his red-zone carries and targets, his workload and snaps, and the points betting lines expect from his team.
           Error is the Brier score, lower is better. Order here is how often a player who scored had been given a higher chance than one who didn’t, so 0.5 is no better than chance.
@@ -193,9 +194,9 @@ export default function StatusPage() {
           <li>No sportsbook touchdown odds are used, because no free source was found that allows it without a key. DraftKings yardage lines were tried as an input and barely helped, so they are left out.</li>
           <li>It is shown on its own and does not change the projected points, which already allow for touchdowns.</li>
         </ul>
-        <h3 className="font-bold">Draft board, once ADP exists</h3>
+        <h3>Draft board, once ADP exists</h3>
         <Tests caption="Draft board tests with ADP" models={model.draft} digits={1} />
-        <h3 className="font-bold">Draft board, before ADP exists</h3>
+        <h3>Draft board, before ADP exists</h3>
         <Tests caption="Draft board tests without ADP" models={model.draft_early} digits={1} />
         <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
           <li>Tests cover veterans with an ADP, full-season points. ADP’s own order scored {Object.entries(model.draft).filter(([, m]) => m.adp_order).map(([q, m]) => `${q} ${m.adp_order!.toFixed(3)}`).join(", ")} in PPR. With only six seasons, small gaps between methods mean little.</li>

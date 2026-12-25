@@ -11,7 +11,7 @@ function Cell({ column, row }: { column: Column; row: Row }) {
   if (column.render) return column.render(row);
   if (column.format === "team") return <Team team={value as string | null} link />;
   if (value === null || value === undefined) return <span className="text-muted">Not available</span>;
-  if (column.format === "player") return <Link className="link font-semibold" href={`/player?id=${row.id}`}>{value}</Link>;
+  if (column.format === "player") return <Link className="name" href={`/player?id=${row.id}`}>{value}</Link>;
   if (column.format === "percent") return <>{Math.round(Number(value) * 100)}%</>;
   if (column.format === "decimal") return <>{Number(value).toFixed(1)}</>;
   if (column.format === "hundredths") return <>{Number(value).toFixed(2)}</>;
@@ -42,7 +42,7 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-    <div className="max-h-[80vh] overflow-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
+    <div className="max-h-[80vh] overflow-auto panel" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -52,12 +52,12 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
               return (
                 <th
                   key={c.key} scope="col" aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
-                  className={`sticky top-0 border-b border-line p-0 ${active ? "on" : "bg-band"} ${i === 0 ? "left-0 z-20" : "z-10"}`}
+                  className={`sticky top-0 border-b border-line p-0 bg-sheet ${i === 0 ? "left-0 z-20" : "z-10"}`}
                 >
                   <button
                     title={c.title}
                     onClick={() => setSort({ key: c.key, desc: active ? !sort.desc : !isText(c) })}
-                    className={`w-full cursor-pointer px-2.5 py-2 whitespace-nowrap -outline-offset-2 ${isText(c) ? "text-left" : "text-right"}`}
+                    className={`w-full cursor-pointer px-2.5 py-3 whitespace-nowrap ${active ? "font-bold text-ink" : ""} -outline-offset-2 ${isText(c) ? "text-left" : "text-right"}`}
                   >
                     {c.label}<span aria-hidden className="inline-block w-3 text-center">{active ? (sort.desc ? "▾" : "▴") : ""}</span>
                   </button>
@@ -70,7 +70,7 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
           {visible.map((row, r) => (
             <tr key={r}>
               {columns.map((c, i) => {
-                const className = `border-b border-line px-2.5 py-1.5 whitespace-nowrap ${isText(c) ? "text-left" : "pr-5 text-right"}`;
+                const className = `border-b border-line px-2.5 py-2.5 whitespace-nowrap ${isText(c) ? "text-left" : "pr-5 text-right"}`;
                 return i === 0
                   ? <th key={c.key} scope="row" className={`${className} sticky left-0 bg-sheet font-semibold`}><Cell column={c} row={row} /></th>
                   : <td key={c.key} className={className}><Cell column={c} row={row} /></td>;
@@ -81,7 +81,7 @@ export default function SortableTable({ caption, columns, rows, sortBy, descendi
       </table>
     </div>
     {visible.length < sorted.length && (
-      <button onClick={() => setShowAll(true)} className="min-h-11 cursor-pointer justify-self-start border border-line bg-sheet px-4">
+      <button onClick={() => setShowAll(true)} className="control justify-self-start">
         Show all {sorted.length.toLocaleString("en-US")}
       </button>
     )}

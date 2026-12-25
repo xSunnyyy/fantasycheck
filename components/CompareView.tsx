@@ -7,15 +7,16 @@ import { percent, propLines, useRatings, type Rating } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { ROSTER_STATUS } from "@/lib/teams";
 import type { Index, Player } from "@/lib/types";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import PlayerSearch from "./PlayerSearch";
+import { Field } from "./Projection";
 import Team from "./Team";
 
 const MAX = 4;
-const th = "sticky left-0 border-t border-line bg-sheet px-2.5 py-1.5 text-left font-semibold";
-const td = "border-t border-line px-2.5 py-1.5 text-right whitespace-nowrap";
+const th = "sticky left-0 min-w-32 border-t border-line bg-sheet px-2.5 py-2.5 text-left font-semibold";
+const td = "border-t border-line px-2.5 py-2.5 text-right whitespace-nowrap";
 
-export default function CompareView({ index }: { index: Index }) {
+export default function CompareView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const router = useRouter();
   const ids = [...new Set((useSearchParams().get("ids") ?? "").split(",").filter(Boolean))].slice(0, MAX);
   const list = usePlayers();
@@ -47,12 +48,12 @@ export default function CompareView({ index }: { index: Index }) {
   ];
 
   const table = (caption: string, body: React.ReactNode) => (
-    <div className="overflow-x-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={caption}>
+    <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={caption}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="bg-band">
-            <td className="sticky left-0 bg-band" />
+          <tr>
+            <td className="sticky left-0 bg-sheet" />
             {players.map((p) => (
               <th key={p.id} scope="col" className="px-2.5 py-2 text-right align-top">
                 <Link className="link" href={`/player?id=${p.id}`}>{p.name}</Link>
@@ -69,14 +70,12 @@ export default function CompareView({ index }: { index: Index }) {
   const f = FORMAT_INDEX[format];
   const week = players.map((p) => ratings.data?.rows.find((r) => r.id === p.id));
   const rated = week.map((r) => (r && r.status !== "Out" ? r : undefined)); // an Out player has no projection
-  const high = <span className="on mr-2 px-1 text-xs">high</span>;
+  const high = <span className="pill on mr-2">high</span>;
   const projected = best(rated.map((r) => r?.points[f]));
   const likeliest = best(rated.map((r) => r?.td));
   const unavailable = <span className="text-muted">Not available</span>;
   const projection: [string, (r: Rating | undefined, i: number) => React.ReactNode][] = [
-    ["Game", (_, i) => (week[i] ? `${week[i].home < 0 ? "at" : "vs"} ${week[i].opp}` : unavailable)],
     [`Projected ${FORMATS[format]} points`, (r) => (r ? <>{r.points[f] === projected && high}{r.points[f].toFixed(1)}</> : unavailable)],
-    ["Low to high", (r) => (r ? `${r.low[f].toFixed(1)} to ${r.high[f].toFixed(1)}` : unavailable)],
     ["Chance of a rushing or receiving TD", (r) => (r?.td === undefined ? unavailable : <>{r.td === likeliest && high}{percent(r.td)}</>)],
     ["DraftKings lines", (r) => <span className="inline-block max-w-44 whitespace-normal">{propLines(r) ?? unavailable}</span>],
     ["Status", (_, i) => {
@@ -87,13 +86,13 @@ export default function CompareView({ index }: { index: Index }) {
 
   return (
     <>
-      <div className="grid gap-1"><h1>Compare players</h1><p>Pick two to four players. The highest value in each row is marked “high”.</p></div>
+      <Head title="Compare" updated={updated} note="Pick two to four players. The highest value in each row is marked “high”." />
       <div className="flex flex-wrap items-center gap-3">
         {players.length < MAX && (
           <div className="w-64"><PlayerSearch label="Add a player" exclude={ids} onPick={(p) => go([...ids, p.id])} /></div>
         )}
         {players.map((p) => (
-          <button key={p.id} onClick={() => go(ids.filter((i) => i !== p.id))} className="min-h-11 cursor-pointer border border-line bg-sheet px-3">Remove {p.name}</button>
+          <button key={p.id} onClick={() => go(ids.filter((i) => i !== p.id))} className="control">Remove {p.name}</button>
         ))}
       </div>
       {!list.data && ids.length > 0 && <Loading failed={list.failed} what="players" />}
@@ -107,7 +106,13 @@ export default function CompareView({ index }: { index: Index }) {
             <ScoringToggle />
           </div>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            <h2>{ratings.data ? `Week ${ratings.data.week} projection` : "This week’s projection"} <span className="bg-band px-1 text-xs">Estimate</span></h2>
+            <h2>{ratings.data ? `Week ${ratings.data.week} projection` : "This week’s projection"} <span className="pill">Estimate</span></h2>
+            {rated.some(Boolean) && (
+              <Field title={`${FORMATS[format]} points`} rows={players.map((p, i) => ({
+                key: p.id, id: p.id, name: p.name, team: p.team, points: rated[i]?.points[f] ?? null, low: rated[i]?.low[f], high: rated[i]?.high[f],
+                detail: week[i] ? `${p.position} ${week[i].home < 0 ? "at" : "vs"} ${week[i].opp}${week[i].status ? `, ${week[i].status}` : ""}` : `${p.position}, not rated this week`,
+              }))} />
+            )}
             {!ratings.data ? <Loading failed={ratings.failed} what="projections" /> : table("This week’s projection", projection.map(([label, show]) => (
               <tr key={label}>
                 <th scope="row" className={th}>{label}</th>

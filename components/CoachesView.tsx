@@ -7,10 +7,10 @@ import { callers, people, ROLES, staff, useCoaches, weeks, type Coach } from "@/
 import { DEFENSE, formatMetric, OFFENSE } from "@/lib/metrics";
 import { rankAllowed, rankMetric, traits } from "@/lib/ranks";
 import type { Index, TeamSeason } from "@/lib/types";
-import { Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import Team from "./Team";
 
-const cell = "border-t border-line px-2.5 py-1.5 align-top";
+const cell = "border-t border-line px-2.5 py-2.5 align-top";
 const all = [...OFFENSE, ...DEFENSE].flatMap((g) => g.metrics);
 const SHOWN = {
   off: ["off_epa_play", "off_neutral_pass_rate", "off_pace", "off_play_action_rate", "off_motion_rate", "off_personnel_11_rate", "off_personnel_12_rate"],
@@ -39,9 +39,9 @@ export function Names({ list, empty = "None listed" }: { list: Coach[]; empty?: 
 
 function Table({ label, heads, children }: { label: string; heads: string[]; children: React.ReactNode }) {
   return (
-    <div className="max-h-[80vh] overflow-auto border border-line bg-sheet" tabIndex={0} role="region" aria-label={label}>
+    <div className="max-h-[80vh] overflow-auto panel" tabIndex={0} role="region" aria-label={label}>
       <table className="w-full text-sm">
-        <thead className="text-left"><tr>{heads.map((h, i) => <th key={h} scope="col" className={`sticky top-0 bg-band px-2.5 py-2 whitespace-nowrap ${i ? "" : "left-0 z-10"}`}>{h}</th>)}</tr></thead>
+        <thead className="text-left"><tr>{heads.map((h, i) => <th key={h} scope="col" className={`sticky top-0 z-10 border-b border-line bg-sheet px-2.5 py-2 whitespace-nowrap ${i ? "" : "left-0 !z-20"}`}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>
     </div>
@@ -131,7 +131,7 @@ function Career({ name, index, rows }: { name: string; index: Index; rows: Coach
   );
 }
 
-export default function CoachesView({ index }: { index: Index }) {
+export default function CoachesView({ index, updated }: { index: Index; updated: React.ReactNode }) {
   const name = useSearchParams().get("name");
   const router = useRouter();
   const { data, failed } = useCoaches();
@@ -139,12 +139,12 @@ export default function CoachesView({ index }: { index: Index }) {
   const rows = (data?.list ?? []).filter((c) => c.name === name);
   return (
     <>
-      <h1>{name && rows.length ? name : "Coaches"}</h1>
+      <Head title={name && rows.length ? name : "Coaches"} updated={updated} />
       <div className="flex flex-wrap items-end gap-4">
         <label className="grid gap-1 text-sm text-muted">
           Find a coach
           <input
-            list="coach-names" key={name ?? ""} placeholder="Type a name" className="min-h-11 w-64 border border-line bg-sheet px-3 text-base text-ink"
+            list="coach-names" key={name ?? ""} placeholder="Type a name" className="control w-64 max-w-full !text-base !font-normal"
             onChange={(e) => names.includes(e.target.value) && router.push(`/coaches?name=${encodeURIComponent(e.target.value)}`)}
           />
           <datalist id="coach-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
