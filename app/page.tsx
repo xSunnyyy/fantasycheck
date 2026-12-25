@@ -36,7 +36,7 @@ export default function Home() {
     .filter((r) => r.status !== "Out" && Math.abs(r.move) >= 1).sort((a, b) => Math.abs(b.move) - Math.abs(a.move)).slice(0, 8);
   return (
     <>
-      <Head title={`Week ${week}`} note={`${season} season`} updated={<Updated ids={["schedules", "injuries", "stats", "news"]} />} />
+      <Head title={`Week ${week}`} note={`${season} season`} updated={<Updated ids={["schedules", "injuries", "inactives", "stats", "news"]} />} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 min-[960px]:grid-cols-[minmax(0,1fr)_356px]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           {byDay(games).map(({ list, title, dates, mixed }) => (

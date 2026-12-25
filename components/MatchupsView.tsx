@@ -43,7 +43,7 @@ function Players({ team, opponent, players, season, injuries, ratings }: {
                 <tr key={p.id}>
                   <th scope="row" className={`${cell} text-left`}><Link className="link" href={`/player?id=${p.id}`}>{p.name}</Link> <span className="font-normal">{p.position}</span></th>
                   <td className={`${cell} text-right`}>{!ratings ? "Loading…" : (rating ?? injury)?.status === "Out" ? "Out" : !rating ? "Not rated" : <strong>{rating.points[f].toFixed(1)}</strong>}</td>
-                  <td className={`${cell} text-right`}>{injury ? <strong className="text-warn">{injury.status ?? injury.practice}</strong> : "No report"}</td>
+                  <td className={`${cell} text-right`}>{injury?.status === "Active" ? "Active" : injury ? <strong className="text-warn">{injury.status ?? injury.practice}</strong> : "No report"}</td>
                   <td className={`${cell} text-right`}>{points(p.avg)}{p.games > 0 && p.games < SMALL && ` (${p.games} games)`}</td>
                   <td className={`${cell} text-right`}>{points(p.last4)}</td>
                   <td className={`${cell} text-right`}>{p.position === "K" ? "" : p.snap_pct === null ? "Not available" : `${Math.round(p.snap_pct * 100)}%`}</td>
@@ -111,6 +111,7 @@ export default function MatchupsView({ index, updated }: { index: Index; updated
     ["Stadium", `${game.stadium ?? "Not available"}${game.neutral ? " (neutral site)" : ""}`],
     ["Roof", game.roof ? roofs[game.roof] : "Not announced"],
     ["Kickoff forecast", formatForecast(game)],
+    ["Official inactives", game.inactives ? `In, ${formatTime(game.inactives)}` : game.home_score !== null || Date.parse(game.kickoff) < Date.now() ? "Not read before kickoff" : "Due 90 minutes before kickoff"],
   ];
   return (
     <>

@@ -92,7 +92,7 @@ export default function StatusPage() {
               {sources.map((s) => (
                 <tr key={s.id} className="border-t border-line">
                   <th scope="row" className="px-2.5 py-2.5 text-left font-semibold">{s.label}</th>
-                  <td className="px-2.5 py-2.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? "Published after the season" : <strong className="text-warn">Stale: last update failed</strong>}</td>
+                  <td className="px-2.5 py-2.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? (s.id === "inactives" ? "Read about 90 minutes before each kickoff" : "Published after the season") : <strong className="text-warn">Stale: last update failed</strong>}</td>
                   <td className="px-2.5 py-2.5">{formatTime(s.updated)}</td>
                   <td className="px-2.5 py-2.5">{s.rows?.toLocaleString("en-US") ?? "Not available"}</td>
                 </tr>
@@ -194,6 +194,12 @@ export default function StatusPage() {
           <li>No sportsbook touchdown odds are used, because no free source was found that allows it without a key. DraftKings yardage lines were tried as an input and barely helped, so they are left out.</li>
           <li>It is shown on its own and does not change the projected points, which already allow for touchdowns.</li>
         </ul>
+        <h3>Chance of winning a matchup</h3>
+        <p className="max-w-[75ch]">
+          {model.matchup.games.toLocaleString("en-US")} pairs of random lineups from {model.matchup.seasons[0]} to {model.matchup.seasons[1]}, with the size of a typical swing fitted on earlier seasons only.{" "}
+          {model.matchup.calibration.map(([said, did]) => `When it said ${percent(said)}, that side won ${percent(did)}`).join(". ")}.
+          {!model.matchup.use && " That was not accurate enough, so My team does not show it."} It covers players who played, so a late scratch makes a real matchup less certain.
+        </p>
         <h3>Draft board, once ADP exists</h3>
         <Tests caption="Draft board tests with ADP" models={model.draft} digits={1} />
         <h3>Draft board, before ADP exists</h3>
@@ -211,6 +217,7 @@ export default function StatusPage() {
           <li>Participation data (personnel, box, pressure, coverage) is published after a season ends.</li>
           <li>This season’s personnel, coverage and pressure figures are last season’s, marked Estimate. Blitz, motion and play action are current.</li>
           <li>Raiders and Chargers games before their moves appear under LV and LAC.</li>
+          <li>Official inactives come from ESPN’s public injury list, read every half hour in the 100 minutes before a kickoff. ESPN’s own guesses before that are ignored. If a read fails, the last official report stands.</li>
           <li>FTN charting (play action, motion, screens, blitz) starts in 2022.</li>
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
           <li>The trades file stops at April 17, 2026, so later trades show as “Not a listed trade”.</li>

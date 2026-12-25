@@ -1,8 +1,10 @@
 // The rules behind My Team. No imports that run, so `npm test` can load this file directly.
 export type Slot = "QB" | "RB" | "WR" | "TE" | "FLEX" | "SFLEX" | "K" | "DST";
-export type Saved = { version: 1; teams: number; slots: Record<Slot, number>; players: string[] };
-/** `points` is null when the player cannot or should not be started this week. */
-export type Entry = { id: string; name: string; position: string; points: number | null; bye: number | null };
+/** Locks and the opponent belong to one week, named by `when` ("2026-16"), and are ignored after it. */
+export type Locks = { when: string; in: string[]; out: string[] };
+export type Saved = { version: 1; teams: number; slots: Record<Slot, number>; players: string[]; taken?: string[]; locks?: Locks; opponent?: { when: string; players: string[] } };
+/** `points` is null when the player cannot or should not be started this week. `locked` is set once his game starts. */
+export type Entry = { id: string; name: string; position: string; points: number | null; bye: number | null; locked?: "in" | "out" };
 
 export const SLOTS: Record<Slot, { label: string; takes: string[]; most: number }> = {
   QB: { label: "QB", takes: ["QB"], most: 3 }, RB: { label: "RB", takes: ["RB"], most: 5 }, WR: { label: "WR", takes: ["WR"], most: 5 }, TE: { label: "TE", takes: ["TE"], most: 3 },
@@ -11,6 +13,7 @@ export const SLOTS: Record<Slot, { label: string; takes: string[]; most: number 
 };
 export const EMPTY: Saved = { version: 1, teams: 12, slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SFLEX: 0, K: 1, DST: 1 }, players: [] };
 const MOST_PLAYERS = 60;
+const MOST_TAKEN = 600;
 /** Two players this close are a coin flip: a typical miss is four to six points. */
 export const CLOSE = 1.5;
 
@@ -22,29 +25,39 @@ export function parseTeam(text: string): Saved {
   if (!t || typeof t !== "object" || t.version !== 1 || !Array.isArray(t.players) || !t.slots || typeof t.slots !== "object") {
     throw new Error("That file isn’t a FantasyCheck team. Pick one made with Export.");
   }
+  const ids = (list: unknown, most: number): list is string[] => Array.isArray(list) && list.length <= most && list.every((p) => typeof p === "string" && /^(\d{2}-\d{7}|DST-[A-Z]{2,3})$/.test(p));
   const whole = (n: unknown, low: number, high: number) => Number.isInteger(n) && (n as number) >= low && (n as number) <= high;
-  if (!t.players.every((p) => typeof p === "string" && /^(\d{2}-\d{7}|DST-[A-Z]{2,3})$/.test(p))) throw new Error("The file has a player ID this site doesn’t recognize, so nothing was changed.");
+  if (!ids(t.players, Infinity)) throw new Error("The file has a player ID this site doesn’t recognize, so nothing was changed.");
   if (t.players.length > MOST_PLAYERS) throw new Error(`The file has more than ${MOST_PLAYERS} players, so nothing was changed.`);
   const slots = t.slots;
   if (!whole(t.teams, 4, 20) || !(Object.keys(SLOTS) as Slot[]).every((s) => whole(slots[s], 0, SLOTS[s].most))) throw new Error("The file’s league settings are out of range, so nothing was changed.");
+  // These are extras, so a damaged one is dropped rather than losing the team.
+  const { taken, locks, opponent } = t;
+  const week = (when: unknown) => typeof when === "string" && /^\d{4}-\d{1,2}$/.test(when);
   return {
     version: 1, teams: t.teams!, players: [...new Set(t.players)],
+    ...(ids(taken, MOST_TAKEN) && taken.length ? { taken: [...new Set(taken)] } : {}),
+    ...(locks && week(locks.when) && ids(locks.in, MOST_PLAYERS) && ids(locks.out, MOST_PLAYERS) ? { locks: { when: locks.when, in: locks.in, out: locks.out } } : {}),
+    ...(opponent && week(opponent.when) && ids(opponent.players, MOST_PLAYERS) ? { opponent: { when: opponent.when, players: [...new Set(opponent.players)] } } : {}),
     slots: Object.fromEntries((Object.keys(SLOTS) as Slot[]).map((s) => [s, slots[s]])) as Saved["slots"],
   };
 }
 
 export type Start<T> = { slot: Slot; player: T | null; close: T | null };
 
+/** A player whose game started stays where he was: ahead of everyone in the lineup, or out of it. */
+const worth = (p: Entry) => (p.locked === "out" ? null : p.locked === "in" ? 1000 + (p.points ?? 0) : p.points);
+
 /** The highest-scoring legal lineup. Filling narrow slots before wide ones is enough, because each wide slot takes everything the narrower ones do. */
 export function bestLineup<T extends Entry>(players: T[], slots: Saved["slots"]): { starters: Start<T>[]; bench: T[] } {
-  const left = [...players].sort((a, b) => (b.points ?? -1) - (a.points ?? -1));
+  const left = [...players].sort((a, b) => (worth(b) ?? -1) - (worth(a) ?? -1));
   const starters: Start<T>[] = (Object.keys(SLOTS) as Slot[]).flatMap((slot) => Array.from({ length: slots[slot] }, () => {
-    const at = left.findIndex((p) => p.points !== null && SLOTS[slot].takes.includes(p.position));
+    const at = left.findIndex((p) => worth(p) !== null && SLOTS[slot].takes.includes(p.position));
     return { slot, player: at < 0 ? null : left.splice(at, 1)[0], close: null };
   }));
   for (const s of starters) {
-    const next = left.find((p) => p.points !== null && SLOTS[s.slot].takes.includes(p.position));
-    if (s.player && next && s.player.points! - next.points! < CLOSE) s.close = next;
+    const next = left.find((p) => worth(p) !== null && SLOTS[s.slot].takes.includes(p.position));
+    if (s.player && next && !s.player.locked && !next.locked && s.player.points! - next.points! < CLOSE) s.close = next;
   }
   return { starters, bench: left };
 }
@@ -60,7 +73,7 @@ const empty = (players: Entry[], slots: Saved["slots"]) => bestLineup(players, s
 
 /** Weeks still to come with someone on bye, and how many more slots than usual that leaves empty. */
 export function byeWeeks<T extends Entry>(players: T[], slots: Saved["slots"], from: number): { week: number; off: T[]; short: number }[] {
-  const healthy = players.map((p) => ({ ...p, points: 1 })); // nobody knows who will be hurt by then
+  const healthy = players.map((p) => ({ ...p, points: 1, locked: undefined })); // nobody knows who will be hurt by then
   return [...new Set(players.flatMap((p) => (p.bye !== null && p.bye >= from ? [p.bye] : [])))].sort((a, b) => a - b).map((week) => ({
     week, off: players.filter((p) => p.bye === week), short: empty(healthy.filter((p) => p.bye !== week), slots) - empty(healthy, slots),
   }));
@@ -82,3 +95,40 @@ export function strengths(players: Entry[], league: { position: string; points: 
     return { position, yours, typical, missing, verdict };
   });
 }
+
+const total = (players: Entry[], slots: Saved["slots"]) => bestLineup(players, slots).starters.reduce((n, s) => n + (s.player?.points ?? 0), 0);
+
+export type Pickup<T> = { player: T; gain: number; over: T | null };
+
+/** Players who would raise this week's lineup, best first, and who each would replace. */
+export function pickups<T extends Entry>(mine: T[], free: T[], slots: Saved["slots"]): Pickup<T>[] {
+  const now = total(mine, slots);
+  const starting = bestLineup(mine, slots).starters.flatMap((s) => (s.player ? [s.player] : []));
+  return free.filter((p) => p.points !== null).map((player) => {
+    const { starters } = bestLineup([...mine, player], slots);
+    return { player, gain: total([...mine, player], slots) - now, over: starting.find((p) => !starters.some((s) => s.player?.id === p.id)) ?? null };
+  }).filter((p) => p.gain >= 0.1).sort((a, b) => b.gain - a.gain);
+}
+
+/** Players a league this size has probably rostered: the best season averages at each position, enough to fill every lineup and a typical bench. A guess, because this site can't see any league. */
+export function likelyTaken(players: { id: string; position: string; average: number }[], team: Pick<Saved, "slots" | "teams">): Set<string> {
+  const { slots, teams } = team;
+  const share: Record<string, number> = { // starters per team, then room for a bench
+    QB: (slots.QB + slots.SFLEX) * 1.3, RB: (slots.RB + slots.FLEX * 0.45) * 1.6, WR: (slots.WR + slots.FLEX * 0.45) * 1.6, TE: (slots.TE + slots.FLEX * 0.1) * 1.3, K: slots.K,
+  };
+  return new Set(Object.entries(share).flatMap(([position, n]) => players.filter((p) => p.position === position).sort((a, b) => b.average - a.average).slice(0, Math.round(n * teams)).map((p) => p.id)));
+}
+
+type Side = { points: number; low?: number; high?: number }[];
+
+/** Chance that one lineup outscores another. Each player's swing is half his likely range times `swing`, which the backtest fitted. Finished players have no range left. */
+export function winChance(mine: Side, theirs: Side, swing: number): number {
+  const sum = (side: Side) => side.reduce((n, p) => n + p.points, 0);
+  const width = Math.sqrt([...mine, ...theirs].reduce((n, p) => n + (((p.high ?? 0) - (p.low ?? 0)) / 2) ** 2, 0)) * swing;
+  const gap = sum(mine) - sum(theirs);
+  if (!width) return gap > 0 ? 1 : gap < 0 ? 0 : 0.5;
+  return 1 / (1 + Math.exp((-1.702 * gap) / width)); // within a point of the normal curve
+}
+
+/** 1st, 2nd, 3rd. */
+export const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;

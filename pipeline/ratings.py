@@ -6,13 +6,13 @@ only at weeks before the one being projected, so future results cannot leak in.
 import json
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from . import matchups
+from . import inactives, matchups
 
 FORMATS = ["std", "half", "ppr"]
 POSITIONS = ["QB", "RB", "WR", "TE"]
@@ -454,8 +454,8 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
     return out[:5]
 
 
-def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict, props: dict | None = None) -> dict:
-    """This week's ratings, from published files plus today's roster, depth chart and injury report."""
+def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict, props: dict | None = None, now: datetime | None = None) -> dict:
+    """This week's ratings, from published files plus today's roster, depth chart and injury report. A game that has started keeps the ratings it had."""
     season, week = week_file["season"], week_file["week"]
     key = (season, week)
     schedule = frames["schedules"].to_dicts()
@@ -465,7 +465,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     out |= {i["id"] for rows in week_file["injuries"].values() for i in rows if i["status"] in LEAVES_OUT}
     chart = matchups.depth_chart(frames["depth"])
     sky = {t: ((g["weather"] or {}).get("temp"), (g["weather"] or {}).get("wind")) for g in week_file["games"] for t in (g["home"], g["away"])}
-    report = {i["id"]: i["status"] or i["practice"] for rows in week_file["injuries"].values() for i in rows}
+    report = {i["id"]: None if i["status"] == "Active" else i["status"] or i["practice"] for rows in week_file["injuries"].values() for i in rows}
     # The depth chart's first healthy quarterback started 96% of games in 2025 and 2026. If he is missing practice, his backup is rated too.
     passers = {t: [r[2] for r in rows if r[0] == "QB" and r[2] not in out] for t, rows in chart.items()}
     starters = {t: ids[0] if ids else None for t, ids in passers.items()}
@@ -551,10 +551,16 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
                 f"Betting lines imply {implied:g} points for {team}" if kind == "K" else f"Betting lines imply {implied - (line['spread'] or 0):g} points for {line['opp']}")]]
             add(kind, player_id, name, team, f, [value] * 3, [m["ranges"]["half"]] * 3, why)
 
+    same = (previous.get("season"), previous.get("week")) == key
+    locked = {t for g in week_file["games"] if same and now and inactives.started(g, now) for t in (g["home"], g["away"])} & {r["team"] for r in previous.get("rows", [])}
+    frozen = [r for r in previous.get("rows", []) if r["team"] in locked]
+    rows = [r for r in rows if r["team"] not in locked]
+    absent = [a for a in absent if a["team"] not in locked]
     kept = []
     for position in [*POSITIONS, "K", "DST"]:
         group = sorted((r for r in rows if r["position"] == position), key=lambda r: (-r["points"][1], r["id"]))
-        kept += [r for i, r in enumerate(group) if position == "QB" or i < POOL.get(position, 32) or r["id"] in backing]
+        most = POOL.get(position, 32) - sum(r["position"] == position for r in frozen)
+        kept += sorted([r for i, r in enumerate(group) if position == "QB" or i < most or r["id"] in backing] + [r for r in frozen if r["position"] == position], key=lambda r: (-r["points"][1], r["id"]))
     # The backup's points with the regular out, and without him out. His prop lines already expect the bigger role, so the second leaves them out.
     for a in absent:
         for name, gone, use_lines in (("points", out | {a["id"]}, True), ("before", out - {a["id"]}, False)):
@@ -562,8 +568,8 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             a[name] = None if name == "before" and a["position"] == "QB" else [round(p + v, 1) for p, v in zip(points, shift)]
     # A better player taking the job back is not a backup stepping in.
     absent = [a for a in absent if a["before"] is None or a["before"][1] < project(a["id"], a["position"], a["team"], out - {a["id"]}, False)[1][1]]
-    same = (previous.get("season"), previous.get("week")) == key
+    absent += [a for a in previous.get("absent", []) if a["team"] in locked]
     before = previous.get("before", {}) if same else {
         "season": previous["season"], "week": previous["week"], "points": {r["id"]: r["points"] for r in previous["rows"] if r["status"] != "Out"},
     } if previous.get("rows") else {}
-    return {"season": season, "week": week, "rows": kept, "absent": absent, "before": before}
+    return {"season": season, "week": week, "rows": kept, "absent": absent, "before": before, "swing": model["matchup"]["swing"] if model.get("matchup", {}).get("use") else None}

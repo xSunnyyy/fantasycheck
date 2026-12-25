@@ -5,9 +5,7 @@ on:
     # GitHub adjusts these for daylight saving time. Odd minutes avoid the busy top of the hour.
     - cron: "17 7 * 9-12,1,2 *" # daily in season
       timezone: "America/New_York"
-    - cron: "35 11 * 9-12,1,2 0" # Sunday, early inactives
-      timezone: "America/New_York"
-    - cron: "20 12 * 9-12,1,2 0" # Sunday, after nflverse's midday roster update
+    - cron: "5,35 8-20 * 9-12,1,2 *" # game days: stops at once unless a kickoff is under 100 minutes away
       timezone: "America/New_York"
     - cron: "17 7 * 3-8 1" # weekly in the off-season
       timezone: "America/New_York"
@@ -33,7 +31,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          sparse-checkout: |
+            pipeline
+            public/data/week.json
+          sparse-checkout-cone-mode: false
+      - id: check
+        run: python3 pipeline/inactives.py | tee -a "$GITHUB_OUTPUT"
+
   update:
+    needs: check
+    if: needs.check.outputs.due == 'true' || github.event.schedule != '5,35 8-20 * 9-12,1,2 *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

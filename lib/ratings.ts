@@ -10,7 +10,7 @@ export type Rating = {
 };
 /** A regular who is out or may be, and the teammate who takes his job. `points` is the backup without him, `before` with him playing. */
 export type Absence = { id: string; name: string; position: string; team: string; status: string; backup: string; backup_name: string; points: Points; before: Points | null };
-export type Ratings = { season: number; week: number; rows: Rating[]; absent?: Absence[]; before: { season?: number; week?: number; points?: Record<string, Points> } };
+export type Ratings = { season: number; week: number; rows: Rating[]; absent?: Absence[]; swing?: number | null; before: { season?: number; week?: number; points?: Record<string, Points> } };
 export type DraftPlayer = {
   id: string; name: string; position: string; team: string; rookie: boolean; points: Points; low: Points; high: Points;
   adp: Record<"std" | "half" | "ppr" | "superflex", number | null>; why: string;
@@ -25,7 +25,7 @@ export type PositionModel = {
   expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number; props?: Props;
   touchdowns?: { used: string; tests: Test[]; seasons: [number, number]; calibration: [number, number][] };
 };
-export type Model = { trained_through: [number, number] } & Record<"weekly" | "draft" | "draft_early", Record<string, PositionModel>>;
+export type Model = { trained_through: [number, number]; matchup: { use: boolean; games: number; seasons: [number, number]; calibration: [number, number, number][] } } & Record<"weekly" | "draft" | "draft_early", Record<string, PositionModel>>;
 
 const LINES = { pass_yds: "passing yards", pass_td: "passing touchdowns", rush_yds: "rushing yards", rec_yds: "receiving yards", rec: "catches" };
 /** The over/under lines on a player, or null when none are posted. */

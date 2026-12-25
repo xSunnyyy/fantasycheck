@@ -9,6 +9,7 @@ import { change, percent, propLines, useRatings } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
+import Ahead from "./Ahead";
 import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import { RelatedNews } from "./News";
 import { Delta, Field } from "./Projection";
@@ -210,6 +211,7 @@ export default function PlayerView({ index, updated }: { index: Index; updated: 
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       <WeekRating id={player.id} />
+      <Ahead team={player.team} position={player.position} />
       <RelatedNews player={player.id} />
       {!data ? <Loading failed={failed} what="stats" /> : years.length === 0 ? <p>No NFL games with an offensive snap or a recorded stat yet.</p> : (
         <>

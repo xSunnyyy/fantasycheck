@@ -7,7 +7,7 @@ import ThemeToggle from "./ThemeToggle";
 
 type Page = [string, string];
 const TABS: Page[] = [["/", "Home"], ["/rankings", "Rankings"], ["/my-team", "My team"], ["/matchups", "Matchups"]];
-const REST: Page[] = [["/teams", "Teams"], ["/coaches", "Coaches"], ["/movement", "Movement"], ["/status", "Data status"]];
+const REST: Page[] = [["/record", "Accuracy"], ["/teams", "Teams"], ["/coaches", "Coaches"], ["/movement", "Movement"], ["/status", "Data status"]];
 const PAGES: Page[] = [...TABS.slice(0, 3), ["/players", "Players"], ["/compare", "Compare"], TABS[3], ["/news", "News"]];
 const ICONS: Record<string, string> = {
   "/": "M3 10l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H8v6H4a1 1 0 0 1-1-1z", "/rankings": "M4 19v-7M11 19V4M18 19v-10",

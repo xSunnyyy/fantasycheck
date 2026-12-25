@@ -8,8 +8,9 @@ from pathlib import Path
 
 import nflreadpy
 import polars as pl
+import requests
 
-from . import coaches, draft, matchups, movement, news, props, ratings, sources, teams, transform, validate, weather
+from . import coaches, draft, inactives, matchups, movement, news, props, ratings, record, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -195,19 +196,33 @@ def main() -> None:
         output[DATA / "unmatched" / f"{season}.json"] = current["unmatched"]
         output[DATA / "depth.json"] = chart
         week = matchups.current_week(frames["schedules"])
-        previous = {g["id"]: g.get("weather") for g in read_json(DATA / "week.json", {"games": []})["games"]}
+        now = datetime.now(timezone.utc)
+        last = read_json(DATA / "week.json", {"games": []})
+        previous = {g["id"]: g.get("weather") for g in last["games"]}
         forecast, forecast_error = weather.forecasts(
-            frames["schedules"].filter(pl.col("week") == week).to_dicts(), previous, datetime.now(timezone.utc)
+            frames["schedules"].filter(pl.col("week") == week).to_dicts(), previous, now
         )
-        output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
+        this_week = output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
+        inactives.keep_started(this_week, last, now)
+        inactive_error = None
+        if inactives.due(this_week["games"], now):
+            try:
+                output[DATA / "unmatched" / "inactives.json"] = inactives.apply(this_week, inactives.download(), props.espn_ids(frames["players"]), {p: r["team"] for p, r in roster.items()}, now)
+            except (requests.RequestException, KeyError, TypeError, ValueError) as exc:  # the official report still stands
+                inactive_error = type(exc).__name__
+        posted = max((g["inactives"] for g in this_week["games"] if g.get("inactives")), default=None) or next((s["updated"] for s in previous_status["sources"] if s["id"] == "inactives"), None)
+        statuses["inactives"] = {
+            "id": "inactives", "label": "Game-day inactives", "season": season, "state": "stale" if inactive_error else "ok" if posted else "unpublished",
+            "rows": None, "updated": posted, "error": inactive_error,
+        }
         lines, unknown, props_error = props.update(
             read_json(DATA / "props" / f"{season}.json", {}),
-            props.upcoming(frames["schedules"].to_dicts(), output[DATA / "week.json"]["games"], datetime.now(timezone.utc)), props.espn_ids(frames["players"]),
+            props.upcoming(frames["schedules"].to_dicts(), this_week["games"], now), props.espn_ids(frames["players"]),
         )
         output[DATA / "props" / f"{season}.json"], output[DATA / "unmatched" / "props.json"] = lines, unknown
         props_state = {"id": "props", "label": "Player props from DraftKings, through ESPN", "state": "unavailable" if props_error else "ok", "error": props_error}
         tagger = news.Tagger(frames["players"], frames["rosters"], season, {p["id"] for p in players})
-        headlines, unmatched_names = news.build(read_json(DATA / "news.json", {}), tagger, datetime.now(timezone.utc))
+        headlines, unmatched_names = news.build(read_json(DATA / "news.json", {}), tagger, now)
         output[DATA / "news.json"], output[DATA / "unmatched" / "news.json"] = headlines, unmatched_names
         errors = headlines["feeds"]
         statuses["news"] = {
@@ -231,7 +246,7 @@ def main() -> None:
         output[DATA / "facts.json"] = facts
         validate.check_output(players, current["teams"], index.get("players", 0))
     else:  # headlines are tagged from the rosters, so they wait too
-        old = [s for s in previous_status["sources"] if s["id"] == "news"]
+        old = [s for s in previous_status["sources"] if s["id"] in ("news", "inactives")]
         statuses |= {s["id"]: s | {"state": "stale", "error": "waiting for the other sources"} for s in old}
     output[DATA / "status.json"] = {
         "season": season, "sources": list(statuses.values()), "probes": [weather_state, *([props_state] if frames else [])],
@@ -247,7 +262,9 @@ def main() -> None:
             from . import backtest  # refit once a season, and whenever history is rebuilt
             backtest.main()
         model = read_json(DATA / "model.json", {})
-        rated = {"ratings.json": ratings.build(DATA, model, frames, output[DATA / "week.json"], read_json(DATA / "ratings.json", {}), lines.get(str(week)))}
+        rated = {"ratings.json": ratings.build(DATA, model, frames, this_week, read_json(DATA / "ratings.json", {}), lines.get(str(week)), now)}
+        logs = {p: [g for g in games[p] if g["season"] == season] for p in current["games"]}
+        rated["record.json"] = record.update(read_json(DATA / "record.json", {}), rated["ratings.json"], logs, frames["team_stats"], any(g["stage"] == "REG" for g in this_week["games"]))
         if frames["schedules"]["home_score"].null_count() == 0:
             rated["draft.json"] = draft.next_board(DATA, model, frames, season)
         changed += [name for name, content in rated.items() if write_if_changed(DATA / name, content)]

@@ -11,6 +11,7 @@ import multiprocessing
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
+from math import erf
 
 import numpy as np
 import polars as pl
@@ -158,6 +159,57 @@ def touchdown_test(rows: dict[int, list], tested: list[int], judged: int) -> dic
     }
 
 
+LINEUP = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "K": 1, "DST": 1}  # the third WR stands in for a flex
+
+
+def results_for(rows: list[dict], points, spread: dict) -> list[tuple]:
+    """(season, week, projection, half the range's width, result) for each likely starter."""
+    return [(r["season"], r["week"], float(p), (high - low) / 2, r["y_half"]) for r, p in zip(rows, points) for low, high in [ratings.low_high(spread, p)]]
+
+
+def win_chance(gap, width, swing: float) -> np.ndarray:
+    """Chance that a team projected `gap` points ahead wins. `width` is the root of the summed squares of every player's half range."""
+    return np.vectorize(lambda z: 0.5 * (1 + erf(z / 2 ** 0.5)))(np.asarray(gap) / (np.asarray(width) * swing))
+
+
+def matchup_test(samples: dict[str, list[tuple]], per_week: int = 250) -> dict:
+    """Is the chance of winning honest? Random pairs of lineups from past weeks, with the swing fitted on earlier seasons only."""
+    rng, by = np.random.default_rng(1), defaultdict(lambda: defaultdict(list))
+    for position, rows in samples.items():
+        for s, w, *rest in rows:
+            by[s, w][position].append(rest)
+    games = defaultdict(list)
+    for (s, _), pool in sorted(by.items()):
+        if any(len(pool[q]) < 2 * n for q, n in LINEUP.items()):
+            continue
+        for _ in range(per_week):
+            sides = np.zeros((2, 3))  # projection, squared half range, result
+            for q, n in LINEUP.items():
+                drawn = np.array(pool[q])[rng.choice(len(pool[q]), 2 * n, replace=False)]
+                for i in (0, 1):
+                    side = drawn[i * n:(i + 1) * n]
+                    sides[i] += [side[:, 0].sum(), (side[:, 1] ** 2).sum(), side[:, 2].sum()]
+            games[s].append((sides[0, 0] - sides[1, 0], (sides[0, 1] + sides[1, 1]) ** 0.5, float(sides[0, 2] > sides[1, 2])))
+    data = {s: np.array(g).T for s, g in games.items()}
+
+    def fit(seasons):
+        gap, width, won = np.concatenate([data[s] for s in seasons], axis=1)
+        return min(np.arange(0.8, 2.51, 0.05), key=lambda k: float(((win_chance(gap, width, k) - won) ** 2).mean()))
+
+    tested = sorted(data)[1:]
+    said = np.concatenate([win_chance(*data[s][:2], fit([t for t in data if t < s])) for s in tested])
+    won = np.concatenate([data[s][2] for s in tested])
+    favorite = np.abs(said - 0.5) + 0.5
+    right = np.where(said >= 0.5, won, 1 - won)
+    bins = [(favorite >= a) & (favorite < b) for a, b in ((0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 0.9), (0.9, 1.01))]
+    table = [[round(float(favorite[b].mean()), 2), round(float(right[b].mean()), 2), int(b.sum())] for b in bins if b.sum() >= 100]
+    error = float(((said - won) ** 2).mean())
+    return {
+        "use": bool(error < 0.25 and max(abs(a - b) for a, b, _ in table) <= 0.05), "swing": round(float(fit(list(data))), 2), "error": round(error, 3),
+        "games": len(won), "seasons": [int(tested[0]), int(tested[-1])], "calibration": table,
+    }
+
+
 def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> dict:
     by = defaultdict(list)
     for r in rows:
@@ -189,7 +241,11 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
     if use != "model":  # the range has to describe the numbers actually shown
         pool = [r for s in tested for r in by[s]]
         flat = {s: ((b := np.array([r[f"{use}_{s}"] for r in pool])), np.array([r[f"y_{s}"] for r in pool]) - b) for s in FORMATS}
+    spread = ratings.ranges(*flat["half"])
+    shown = flat["half"][0]
+    starters = [(r, p) for r, p in zip([r for s in tested for r in by[s]], shown) if r["rank"] < judged]
     return {
+        "samples": results_for(*zip(*starters), spread),
         "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged, "props": props, "touchdowns": touchdown_test(by, tested, judged),
         "seasons": [tested[0], tested[-1]], "inside": inside(*flat["half"]),
         "expert": dict(zip(("model", "expert", "season_avg"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
@@ -218,6 +274,7 @@ def simple_job(kind: str, rows: list[dict], season: int) -> dict:
         p = np.array([r[use] for r in pool])
         e = np.array([r["y_half"] for r in pool]) - p
     return {
+        "samples": results_for([r for s in tested for r in by[s]], p, ratings.ranges(p, e)),
         "use": use, "used": BASELINES.get(use, "Model"), "groups": ratings.SIMPLE[kind], "dropped": [], "tests": table, "judged": 32, "seasons": [tested[0], tested[-1]], "inside": inside(p, e), "expert": None,
         "league": float(np.mean([r["y_half"] for r in rows if r["season"] >= season - 1])),
         "fits": {"half": ratings.fit(rows, ratings.SIMPLE[kind], "y_half")}, "ranges": {"half": ratings.ranges(p, e)},
@@ -427,6 +484,8 @@ def main() -> None:
         model: dict = {"trained_through": list(max((r["season"], r["week"]) for r in rows["WR"])), "weekly": {}, "draft": {}, "draft_early": {}}
         for (kind, q), job in jobs.items():
             model[kind][q] = job.result()
+    model["matchup"] = matchup_test({q: m.pop("samples") for q, m in model["weekly"].items()})
+    print("matchup", model["matchup"])
     old = build.read_json(build.DATA / "model.json", {})
     for kind in ("weekly", "draft", "draft_early"):  # keep the last expert comparison if that source was down
         for q, m in model[kind].items():

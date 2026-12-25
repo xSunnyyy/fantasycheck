@@ -21,8 +21,12 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Each rated QB, RB, WR and TE has `td`, the chance of a rushing or receiving touchdown: a logistic model in `ratings.py`, tested by `touchdown_test`. It is display-only and never changes the points.
 - `absent` in `ratings.json` lists regulars who are out or may be (`status`), who takes the job (`step_ins`) and his points with and without them. My Team turns it into who to start instead. This must keep working for every team and position the site rates. Only official status triggers it, never headlines or notes.
 - `freed_work` gives players the share of an absent teammate's work that matches their own. It fixed next-man-up RBs being projected 2.6 points too low. The TE test rejected it.
+- `inactives.py` reads ESPN's public injury list for official inactives, only in the 100 minutes before a kickoff and only once that team has posted. Before that ESPN lists its own guesses, which must never be used. The workflow's `check` job runs it every half hour on game days with the standard library only.
+- Once a game starts, its rows in `ratings.json` and its injury report are frozen. `record.py` relies on that: `record.json` holds what the site showed at kickoff, then the result. Never backfill weeks that had no published projection.
+- `matchup_test` in `backtest.py` fits `swing` for the chance to win. My Team hides the chance if the test fails.
+- `ahead` in `week.json` lists each team's later games. Schedule difficulty is a weak signal (0.2 to 1.3 points a game per position), so it is display-only.
 - `ratings.json` keeps last week's projections in `before` for the change column.
-- My Team is saved in the browser under `my-team`, never on a server. Its rules (lineup, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
+- My Team is saved in the browser under `my-team`, never on a server. Locks and the opponent are stored with the week they belong to. Its rules (lineup, locks, pickups, chance to win, byes, weak positions, import checks) are in `lib/team.ts`, which must stay free of runtime imports so `npm test` can load it.
 - Design: projections are drawn on a football field (`Projection.tsx`: yard lines are points, the pylon is the projection). Colors and the shared classes (`field`, `panel`, `card`, `control`, `pill`, `tile`, `strip`) are in `app/globals.css`. Corners shrink with the job: field 32, panel 24, card 20, control 12, tile 8. The font is Mona Sans. Don't use `tabular-nums`: its zeros are slashed.
 - Under 70rem wide, `Header.tsx` swaps the menu for a bottom tab bar. `Head` puts the title, `Updated` line and controls on every page.
 - Pages take IDs from the query string (`/player?id=`) and fetch JSON in the browser, so there is one page per type.
@@ -61,7 +65,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - A practice missed for rest is not an injury: those players played 90% of the time. `transform.injury_report` drops it unless there is a game status.
 - `team_season` lists all 32 teams even before they play, and old `current.json` files are deleted. Both keep Week 1 working.
 - FTN and participation play IDs need casting to integers before joining play-by-play.
-- nflverse posts rosters and injuries around noon Eastern, so an 11:35 a.m. run may miss inactives.
+- nflverse posts rosters and injuries around noon Eastern, so inactives come from ESPN instead. `load_team_stats` for the live season also returns last season.
 - nflverse schedules miss some midseason head-coach changes, mostly since 2024. Compare with Wikipedia team-season pages when updating the CSV. One-game stand-ins are left out.
 - Open-Meteo refuses some shared cloud addresses with HTTP 429. It works from GitHub Actions.
 - ESPN's RSS feed answers GitHub Actions with an empty HTTP 202, so `news.py` reads ESPN's public news endpoint instead, which also carries player IDs. RotoWire's feed holds only five items.

@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from pipeline import backtest, build, coaches, draft, matchups, movement, news, notes, props, ratings, sources, teams, transform, validate, weather
+from pipeline import backtest, build, coaches, draft, inactives, matchups, movement, news, notes, props, ratings, record, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -543,3 +543,68 @@ def test_props_only_move_players_with_lines_and_ignore_later_seasons():
     alone = result({y: good[y] for y in (2024, 2025)})
     assert alone["tests"] == first["tests"] and third["seasons"] == [2025, 2026]
     assert result({2025: good[2025]}) == {"use": False}  # one season cannot be tested
+
+
+KICKOFF = "2026-12-24T20:15:00-05:00"
+
+
+def close_game(**values):
+    return {"id": "g", "home": "PHI", "away": "HOU", "home_score": None, "time_known": True, "kickoff": KICKOFF} | values
+
+
+def listed(espn, status, clock="18:50", name="A"):
+    return {"espn": espn, "name": name, "position": "WR", "status": status, "date": datetime.fromisoformat(f"2026-12-24T{clock}:00-05:00")}
+
+
+def test_inactives_count_only_once_the_teams_have_posted_them():
+    at = lambda clock: datetime.fromisoformat(f"2026-12-24T{clock}:00-05:00")
+    ids, team_of = {"1": "a", "2": "b", "3": "c", "4": "d"}, {"a": "HOU", "b": "HOU", "c": "PHI", "d": "HOU"}
+    week = lambda: {"season": 2026, "week": 16, "games": [close_game()], "injuries": {"HOU": [{"id": "b", "name": "B", "status": "Questionable", "practice": None}]}}
+    assert [len(inactives.due([close_game()], at(c))) for c in ("18:34", "18:35", "20:14", "20:15")] == [0, 1, 1, 0]
+    assert inactives.due([close_game(home_score=3)], at("19:00")) == [] == inactives.due([close_game(time_known=False)], at("19:00"))
+    # Philadelphia's only entry is hours old, so its list is not in and nothing changes there.
+    news = [listed("1", "Out"), listed("2", "Active"), listed("3", "Out", "12:00"), listed("4", "Doubtful"), listed("9", "Out", name="Unknown")]
+    now = week()
+    assert inactives.apply(now, news, ids, team_of, at("19:00")) == ["Unknown (WR)"]
+    assert [(r["id"], r["status"]) for r in now["injuries"]["HOU"]] == [("a", "Out"), ("b", "Active")] and "PHI" not in now["injuries"]
+    early = week()
+    inactives.apply(early, news, ids, team_of, at("12:30"))
+    assert early == week()  # ESPN's own guesses, hours before the official list
+    later = week()
+    inactives.keep_started(later, now, at("21:00"))
+    assert later == now
+    waiting = week()
+    inactives.keep_started(waiting, now, at("19:30"))
+    assert waiting == week()
+
+
+def test_record_keeps_kickoff_projections_and_grades_only_published_games():
+    rating = lambda id, team, points, status=None: {"id": id, "name": id, "position": "WR", "team": team, "opp": "X", "points": [points] * 3, "low": [1.0] * 3, "high": [20.0] * 3, "td": 0.3, "status": status}
+    logs = lambda *weeks: [{"week": w, "type": "REG", "std": p, "half": p, "ppr": p, "rushing_tds": 0, "receiving_tds": t} for w, p, t in weeks]
+    stat = {"season": 2026, "season_type": "REG"} | dict.fromkeys((
+        "passing_tds", "rushing_tds", "special_teams_tds", "def_tds", "fumble_recovery_tds", "fg_made", "pat_made", "passing_2pt_conversions", "rushing_2pt_conversions", "def_safeties", "def_2pt_made",
+        "def_sacks", "def_interceptions", "fumble_recovery_opp", "def_punt_blocks", "def_pat_blocks", "def_fg_blocks"), 0)
+    played = pl.DataFrame([stat | {"week": 2, "team": a, "opponent_team": b} for a, b in (("BUF", "MIA"), ("MIA", "BUF"))] + [stat | {"season": 2025, "week": 2, "team": "NYJ", "opponent_team": "NE"}, stat | {"season": 2025, "week": 2, "team": "NE", "opponent_team": "NYJ"}])  # last season's games are in the file too
+    as_dicts = lambda file: {r[1]: dict(zip(file["columns"], r)) for r in file["rows"]}
+    first = record.update({}, {"season": 2026, "week": 2, "rows": [rating("a", "BUF", 10.0), rating("b", "BUF", 5.0), rating("c", "NYJ", 7.0), rating("d", "BUF", 9.0, "Out")]}, {"a": logs((1, 4.0, 0), (2, 12.0, 1)), "c": logs((1, 6.0, 0))}, played, True)
+    rows = as_dicts(first)
+    assert {p: r["state"] for p, r in rows.items()} == {"a": "final", "b": "did not play", "c": "waiting"}
+    assert (rows["a"]["actual"], rows["a"]["usual"], rows["a"]["scored"]) == ([12.0] * 3, [4.0] * 3, True)
+    # The next week leaves old projections alone but corrects the result.
+    second = as_dicts(record.update(first, {"season": 2026, "week": 3, "rows": [rating("e", "BUF", 1.0)]}, {"a": logs((1, 4.0, 0), (2, 13.0, 1))}, played, True))
+    assert second["a"]["points"] == [10.0] * 3 and second["a"]["actual"] == [13.0] * 3 and second["e"]["state"] == "waiting"
+    assert record.update(first, {"season": 2027, "week": 1, "rows": []}, {}, played, True)["rows"] == []
+
+
+def test_weeks_ahead_lists_later_games_only():
+    games = pl.DataFrame([{"week": w, "game_id": str(w), "home_team": "BUF", "away_team": "MIA", "location": place} for w, place in ((1, "Home"), (2, "Home"), (3, "Neutral"))])
+    assert matchups.ahead(games, 1) == {"BUF": [[2, "MIA", 1], [3, "MIA", 0]], "MIA": [[2, "BUF", -1], [3, "BUF", 0]]}
+
+
+def test_win_chance_is_honest_on_known_odds():
+    rng = np.random.default_rng(3)
+    # Results swing twice as widely as the half range says, so the fitted swing should land near 2.
+    samples = {q: [(s, w, p, 3.0, p + rng.normal(0, 6)) for s in (1, 2, 3) for w in range(8) for p in rng.uniform(4, 20, 30)] for q in backtest.LINEUP}
+    found = backtest.matchup_test(samples, 150)
+    assert found["use"] and 1.7 < found["swing"] < 2.3 and found["seasons"] == [2, 3]
+    assert backtest.win_chance(0.0, 10.0, 1.2) == 0.5 and backtest.win_chance(12.0, 10.0, 1.2) == pytest.approx(0.841, abs=0.001)

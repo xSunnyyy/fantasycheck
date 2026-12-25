@@ -22,10 +22,16 @@ export type Game = {
   id: string; kickoff: string; time_known: boolean; stage: string; home: string; away: string;
   home_score: number | null; away_score: number | null; neutral: boolean; spread: number | null; total: number | null;
   home_implied: number | null; away_implied: number | null; roof: string | null; weather: Forecast | null; stadium: string | null;
+  /** When both or either team’s official inactives were read, if they have been. */
+  inactives?: string | null;
   home_players: MatchupPlayer[]; away_players: MatchupPlayer[];
 };
 export type Injury = { id: string; name: string; position: string; injury: string | null; status: string | null; practice: string | null };
-export type Week = { season: number; week: number; games: Game[]; injuries: Record<string, Injury[]>; byes: Record<string, number> };
+export type Week = { season: number; week: number; games: Game[]; injuries: Record<string, Injury[]>; byes: Record<string, number>; ahead: Record<string, [week: number, opp: string, home: number][]> };
+export type Recorded = {
+  week: number; id: string; name: string; position: string; team: string; opp: string; points: Points; low: Points; high: Points; td: number | null;
+  state: "waiting" | "final" | "did not play"; actual: Points | null; usual: Points | null; scored: boolean | null;
+};
 export type TeamSeason = {
   team: string; record: [number, number, number]; head_coaches: [string, number, number][];
   target_split: Record<string, number>; allowed: Record<string, Points>; scored: Record<string, Points>;

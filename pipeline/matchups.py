@@ -24,6 +24,16 @@ def bye_weeks(schedule: pl.DataFrame) -> dict[str, int]:
     return {t: min(weeks - w) for t, w in played.items() if len(weeks - w) == 1}
 
 
+def ahead(schedule: pl.DataFrame, week: int) -> dict[str, list[list]]:
+    """Team -> [week, opponent, home] for scheduled games after this week. home is 1, -1 on the road, 0 at a neutral site."""
+    out: dict[str, list[list]] = {}
+    for g in schedule.filter(pl.col("week") > week).sort("week", "game_id").to_dicts():
+        for side, other, sign in (("home", "away", 1), ("away", "home", -1)):
+            if g["home_team"] and g["away_team"]:
+                out.setdefault(g[f"{side}_team"], []).append([g["week"], g[f"{other}_team"], 0 if g["location"] == "Neutral" else sign])
+    return out
+
+
 def implied_totals(spread: float | None, total: float | None) -> tuple[float | None, float | None]:
     """(home, away). nflverse spreads are positive when the home team is favored."""
     if spread is None or total is None:
@@ -97,4 +107,4 @@ def build(schedule, depth, injuries, season: int, games_of, forecasts: dict) -> 
             "home_implied": home_total, "away_implied": away_total, "roof": g["roof"], "weather": forecasts.get(g["game_id"]), "stadium": g["stadium"],
             "home_players": players(g["home_team"], g["away_team"]), "away_players": players(g["away_team"], g["home_team"]),
         })
-    return {"season": season, "week": week, "games": games, "injuries": reports, "byes": bye_weeks(schedule)}
+    return {"season": season, "week": week, "games": games, "injuries": reports, "byes": bye_weeks(schedule), "ahead": ahead(schedule, week)}
