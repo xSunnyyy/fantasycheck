@@ -50,6 +50,7 @@ SCORES = {"QB": ("passing_tds", "rushing_tds"), "RB": ("rushing_tds", "receiving
 
 
 NO_LINE = {"opp": None, "home": 0.0, "implied": None, "spread": None, "roof": None, "type": "REG"}
+GONE = ("CUT", "RET", "TRD", "TRC", "TRT")  # no longer on the team
 CAN_PLAY = ("ACT", "INA")  # any other roster status means the player cannot play
 
 
@@ -414,6 +415,12 @@ def load_panel(data: Path, schedule: list[dict]) -> Panel:
 REGULARS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1}  # jobs a team fills at each position
 
 
+def in_order(points) -> list[float]:
+    """Standard, half and full PPR are fitted apart, but a catch can only add points. Half PPR is the tested one, so it stays."""
+    std, half, ppr = (float(p) for p in points)
+    return [min(std, half), half, max(ppr, half)]
+
+
 def step_ins(shares: dict[str, float], chart: list[str], out: set, jobs: int) -> dict[str, str]:
     """Regular who is out -> teammate who takes his job. The most-used healthy player is next, then the depth chart. `chart` is in order."""
     ranked = sorted({*shares, *chart}, key=lambda p: (-shares.get(p, 0.0), chart.index(p) if p in chart else 99))
@@ -479,7 +486,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     for t in sky:
         for q in POSITIONS:
             shares = panel.recent_shares(t, q, key)
-            here = {p: v for p, v in shares.items() if roster.get(p, {}).get("team") == t}
+            here = {p: v for p, v in shares.items() if roster.get(p, {}).get("team") == t and roster[p]["status"] not in GONE}
             listed = [r[2] for r in chart.get(t, []) if position_group(r[0]) == q and r[2] in panel.players]
             if q == "QB":
                 here = {}  # the depth chart is the better guide to the next quarterback
@@ -494,7 +501,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
 
     def add(position, player_id, name, team, f, points, spreads, why, td=None):
         lows, highs = zip(*(low_high(s, v) for s, v in zip(spreads, points)))
-        r1 = lambda values: [round(float(v), 1) for v in values]
+        r1 = lambda values: [round(v, 1) for v in in_order(values)]
         rows.append({
             "id": player_id, "name": name, "position": position, "team": team, "opp": panel.lines[*key, team]["opp"],
             "home": panel.lines[*key, team]["home"], "status": "Out" if player_id in out else f"Plays if {panel.players[backups[player_id]]['name']} sits" if player_id in backups else report.get(player_id),
@@ -513,7 +520,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     for player_id, spot in roster.items():
         d, team = panel.players.get(player_id), spot["team"]
         position = d and position_group(d["position"])
-        if position not in POSITIONS or team not in sky:
+        if position not in POSITIONS or team not in sky or spot["status"] in GONE:
             continue
         past = panel.before(player_id, key)
         lately = bool(past) and past[-1]["season"] == season and past[-1]["week"] >= week - 4
@@ -565,7 +572,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     for a in absent:
         for name, gone, use_lines in (("points", out | {a["id"]}, True), ("before", out - {a["id"]}, False)):
             _, points, shift = project(a["backup"], a["position"], a["team"], gone, use_lines)
-            a[name] = None if name == "before" and a["position"] == "QB" else [round(p + v, 1) for p, v in zip(points, shift)]
+            a[name] = None if name == "before" and a["position"] == "QB" else [round(v, 1) for v in in_order([p + v for p, v in zip(points, shift)])]
     # A better player taking the job back is not a backup stepping in.
     absent = [a for a in absent if a["before"] is None or a["before"][1] < project(a["id"], a["position"], a["team"], out - {a["id"]}, False)[1][1]]
     absent += [a for a in previous.get("absent", []) if a["team"] in locked]

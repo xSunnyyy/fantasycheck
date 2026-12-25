@@ -608,3 +608,8 @@ def test_win_chance_is_honest_on_known_odds():
     found = backtest.matchup_test(samples, 150)
     assert found["use"] and 1.7 < found["swing"] < 2.3 and found["seasons"] == [2, 3]
     assert backtest.win_chance(0.0, 10.0, 1.2) == 0.5 and backtest.win_chance(12.0, 10.0, 1.2) == pytest.approx(0.841, abs=0.001)
+
+
+def test_a_catch_never_lowers_a_projection():
+    assert ratings.in_order([8.5, 8.3, 7.9]) == [8.3, 8.3, 8.3]
+    assert ratings.in_order([5.0, 6.0, 7.0]) == [5.0, 6.0, 7.0]

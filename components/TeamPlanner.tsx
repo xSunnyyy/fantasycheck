@@ -139,7 +139,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const taken = new Set([...saved.players, ...(saved.taken ?? []), ...theirs.map((m) => m.id)]);
   const likely = likelyTaken(list.data.filter((p) => p.team && p.games >= 4).map((p) => ({ id: p.id, position: p.position === "FB" ? "RB" : p.position, average: p[format] / p.games })), saved);
   const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id)).filter((m) => !m.started && m.points !== null);
-  const newStarters = new Set(absent.filter((a) => a.status === "Out").map((a) => a.backup));
+  const newStarters = new Set(absent.filter((a) => a.status === "Out" && (!a.before || a.points[f] - a.before[f] >= 0.5)).map((a) => a.backup));
   const adds = pickups(members, free, saved.slots).filter((a, i, all) => all.slice(0, i).filter((b) => b.player.position === a.player.position).length < 2).slice(0, 8);
   const alsoNew = free.filter((m) => newStarters.has(m.id) && !adds.some((a) => a.player.id === m.id)).sort((a, b) => b.points! - a.points!).slice(0, 4);
   const off = byeWeeks(projected, saved.slots, now);
