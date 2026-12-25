@@ -217,7 +217,7 @@ export default function StatusPage() {
           <li>Participation data (personnel, box, pressure, coverage) is published after a season ends.</li>
           <li>This season’s personnel, coverage and pressure figures are last season’s, marked Estimate. Blitz, motion and play action are current.</li>
           <li>Raiders and Chargers games before their moves appear under LV and LAC.</li>
-          <li>Official inactives come from ESPN’s public injury list, read every half hour in the 100 minutes before a kickoff. ESPN’s own guesses before that are ignored. If a read fails, the last official report stands.</li>
+          <li>Official inactives come from ESPN’s public injury list, read every half hour in the 100 minutes before a kickoff. Before that, a player counts as out early only if ESPN’s entry says his team has ruled him out of this week’s game. ESPN’s own guesses are ignored, and the league’s report wins once it gives him a status. If a read fails, the last official report stands.</li>
           <li>FTN charting (play action, motion, screens, blitz) starts in 2022.</li>
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
           <li>The trades file stops at April 17, 2026, so later trades show as “Not a listed trade”.</li>

@@ -343,7 +343,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                     <li key={m.id} className="panel content-start p-2 pb-4">
                       <div className="flex items-center gap-3 p-3">
                         {m.team && <Team team={m.team} large />}
-                        <Who id={m.id} name={m.name}>{m.position}, <strong className="font-semibold text-warn">{out ? "Out" : `${m.rating!.status}, not ruled out`}</strong></Who>
+                        <Who id={m.id} name={m.name}>{m.position}, <strong className="font-semibold text-warn">{out ? "Out" : `${m.rating!.status}, no game status yet`}</strong></Who>
                       </div>
                       {absence && (
                         <div className="flex items-center gap-3 rounded-[17px] bg-band p-3">
@@ -367,7 +367,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 })}
               </ul>
             )}
-            <p className="text-sm text-muted">From official injury reports, rosters, depth charts and the inactives teams name 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
+            <p className="text-sm text-muted">From official injury reports, players ruled out by their teams, rosters, depth charts and the inactives named 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
           </section>
           <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
             <h2>Pickups that would help this week</h2>

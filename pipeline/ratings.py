@@ -496,6 +496,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
                     if missing in (None, p):
                         absent.append({"id": p, "name": panel.players[p]["name"], "position": q, "team": t, "status": "Out" if p in out else report[p], "backup": backup, "backup_name": panel.players[backup]["name"]})
     backing = {a["backup"] for a in absent}
+    replaced = {a["id"] for a in absent}  # listed as Out, quarterbacks too, so the site can say so
 
     lines = {p: {k: v[1] for k, v in stats.items()} for p, stats in (props or {}).items()}
 
@@ -524,7 +525,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             continue
         past = panel.before(player_id, key)
         lately = bool(past) and past[-1]["season"] == season and past[-1]["week"] >= week - 4
-        if not (lately or (player_id, team) in first or player_id in backups or player_id in backing) or (position == "QB" and player_id != starters.get(team) and player_id not in backups):
+        if not (lately or (player_id, team) in first or player_id in backups or player_id in backing or player_id in replaced) or (position == "QB" and player_id != starters.get(team) and player_id not in backups and player_id not in replaced):
             continue
         f, points, shift = project(player_id, position, team, out)
         m = model["weekly"][position]
