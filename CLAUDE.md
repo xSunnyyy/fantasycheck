@@ -19,9 +19,9 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Daily runs only apply `model.json` to write `ratings.json`. The backtest reruns when history is rebuilt (each new season), or by hand after changing an input. Once every game is played, daily runs build next season's board.
 - `props.py` reads DraftKings player lines through ESPN's keyless odds endpoint into `props/{season}.json` as `[opening, latest]`. The backtest uses opening lines and live ratings the latest. `props_test` keeps props only where they beat the model on both measures. A failed read never blocks a run.
 - Each rated QB, RB, WR and TE has `td`, the chance of a rushing or receiving touchdown: a logistic model in `ratings.py`, tested by `touchdown_test`. It is display-only and never changes the points.
-- `absent` in `ratings.json` lists regulars who are out or may be (`status`), who takes the job (`step_ins`) and his points with and without them. My Team turns it into who to start instead. This must keep working for every team and position the site rates. Only official status triggers it, never headlines or notes.
+- `absent` in `ratings.json` lists regulars who are out or may be (`status`), who takes the job (`step_ins`) and his points with and without them. My Team turns it into who to start instead. This must keep working for every team and position the site rates. Only the league report, rosters, official inactives and ESPN's Out list trigger it, never headlines or notes.
 - `freed_work` gives players the share of an absent teammate's work that matches their own. It fixed next-man-up RBs being projected 2.6 points too low. The TE test rejected it.
-- `inactives.py` reads ESPN's public injury list for official inactives, only in the 100 minutes before a kickoff and only once that team has posted. Before that ESPN lists its own guesses, which must never be used. The one exception is `ruled_out`: ESPN says Out and its entry plainly says the team ruled him out of this week's game (saved with `by: "team"`), because the league report gives no game status until about two days before kickoff. A league status always wins. The workflow's `check` job runs it every half hour on game days with the standard library only.
+- `inactives.py` reads ESPN's public injury list. On every run `listed_out` marks everyone ESPN lists as Out (saved with `by: "espn"`), at every position: the owner asked for this, because the league report gives no game status until about two days before kickoff. A league status always replaces it. ESPN's Questionable and Doubtful are never used. Official inactives (`apply`) are read only in the 100 minutes before a kickoff, once that team has posted. The workflow's `check` job runs it every half hour on game days with the standard library only.
 - Once a game starts, its rows in `ratings.json` and its injury report are frozen. `record.py` relies on that: `record.json` holds what the site showed at kickoff, then the result. Never backfill weeks that had no published projection.
 - `matchup_test` in `backtest.py` fits `swing` for the chance to win. My Team hides the chance if the test fails.
 - `ahead` in `week.json` lists each team's later games. Schedule difficulty is a weak signal (0.2 to 1.3 points a game per position), so it is display-only.
@@ -50,7 +50,7 @@ Personal, non-commercial NFL fantasy research site. Built in phases; stop for th
 - Never commit raw data (`.cache/`). Never force-push.
 - No NFL or team logos: abbreviations and colors only.
 - News stores headline, link, source and time only. The owner approved using all tested feeds because the site is personal.
-- Headlines and Claude notes never change a rating. Official injury status can.
+- Headlines and Claude notes never change a rating. Official injury status and ESPN's Out list can.
 - Ratings: walk-forward tests only, with no future data. Use the baseline wherever the model does not beat it, and say so.
 - Do not scrape Pro Football Reference.
 - WCAG AA contrast, keyboard support, and never color alone. Keep files and dependencies few.

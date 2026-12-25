@@ -15,7 +15,7 @@ import { Field, PlayerLine, Who } from "./Projection";
 import Team from "./Team";
 
 const KEY = "my-team";
-type Member = Entry & { team: string | null; note: string; rating?: Rating; started: boolean; final: boolean };
+type Member = Entry & { team: string | null; note: string; rating?: Rating; out: boolean; started: boolean; final: boolean };
 const UNSURE = ["Questionable", "Did not practice"];
 
 const NEW: League & { lost: number } = { version: 2, active: 0, list: [EMPTY], lost: 0 };
@@ -113,10 +113,11 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     // A backup is rated in case the starter sits, but should not be started until he does.
     const waiting = rating?.status?.startsWith("Plays if");
     const started = !!game && (game.home_score !== null || (game.time_known && Date.parse(game.kickoff) < Date.now()));
+    const out = rating ? rating.status === "Out" : !!ratings.data!.unrated_out?.includes(id);
     const state = !player && !id.startsWith("DST-") ? "No longer in the data" : !team ? "Not on a roster" : !game ? (bye === now ? "On bye" : "No game this week")
-      : !rating ? (player?.status && player.status !== "ACT" && ROSTER_STATUS[player.status]) || "Not rated: not an expected regular" : rating.status === "Out" ? "Out" : rating.status ?? "";
+      : out ? "Out" : !rating ? (player?.status && player.status !== "ACT" && ROSTER_STATUS[player.status]) || "Not rated: not an expected regular" : rating.status ?? "";
     return {
-      started, final: started && results.has(id), id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
+      out, started, final: started && results.has(id), id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
       points: !game || !rating || rating.status === "Out" || waiting ? null : rating.points[f],
       note: [state, started && (results.has(id) ? "Final" : "game has started")].filter(Boolean).join(", "),
     };
@@ -194,7 +195,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     } catch (e) { setMessage((e as Error).message); }
   };
   const detail = (m: Member, extra?: string, slot?: string) => {
-    const note = m.rating?.status === "Out" ? m.note.replace(/^Out(, )?/, "") : m.note; // the bench already tags him Out
+    const note = m.out ? m.note.replace(/^Out(, )?/, "") : m.note; // the bench already tags him Out
     const notes = [extra, ...promoted(m.id), note && note[0].toUpperCase() + note.slice(1)].filter(Boolean);
     return <>{[slot !== m.position && m.position, m.rating && `${m.rating.home < 0 ? "at" : "vs"} ${m.rating.opp}`].filter(Boolean).join(" ")}{notes.map((t) => <span key={t} className="block font-semibold text-warn">{t}</span>)}
       {m.locked && <button className="link min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
@@ -292,7 +293,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                   {bench.map((m) => (
                     <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={detail(m)}>
                       {m.points !== null ? <span className="text-right"><span className="number block">{m.points.toFixed(1)}</span><span className="text-xs text-muted">{m.final ? "scored" : `${m.rating!.low[f].toFixed(1)} to ${m.rating!.high[f].toFixed(1)}`}</span></span>
-                        : m.rating?.status === "Out" ? <span className="pill down">Out</span> : <span className="text-xs text-muted">Not available</span>}
+                        : m.out ? <span className="pill down">Out</span> : <span className="text-xs text-muted">Not available</span>}
                     </PlayerLine>
                   ))}
                 </ul>
@@ -367,7 +368,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 })}
               </ul>
             )}
-            <p className="text-sm text-muted">From official injury reports, players ruled out by their teams, rosters, depth charts and the inactives named 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
+            <p className="text-sm text-muted">From official injury reports, players ESPN lists as out, rosters, depth charts and the inactives named 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
           </section>
           <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
             <h2>Pickups that would help this week</h2>

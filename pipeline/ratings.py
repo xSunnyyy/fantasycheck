@@ -580,4 +580,4 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     before = previous.get("before", {}) if same else {
         "season": previous["season"], "week": previous["week"], "points": {r["id"]: r["points"] for r in previous["rows"] if r["status"] != "Out"},
     } if previous.get("rows") else {}
-    return {"season": season, "week": week, "rows": kept, "absent": absent, "before": before, "swing": model["matchup"]["swing"] if model.get("matchup", {}).get("use") else None}
+    return {"season": season, "week": week, "rows": kept, "unrated_out": sorted({i["id"] for reports in week_file["injuries"].values() for i in reports if i["status"] == "Out"} - {r["id"] for r in kept}), "absent": absent, "before": before, "swing": model["matchup"]["swing"] if model.get("matchup", {}).get("use") else None}

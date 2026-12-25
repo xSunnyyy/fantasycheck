@@ -10,7 +10,9 @@ export type Rating = {
 };
 /** A regular who is out or may be, and the teammate who takes his job. `points` is the backup without him, `before` with him playing. */
 export type Absence = { id: string; name: string; position: string; team: string; status: string; backup: string; backup_name: string; points: Points; before: Points | null };
-export type Ratings = { season: number; week: number; rows: Rating[]; absent?: Absence[]; swing?: number | null; before: { season?: number; week?: number; points?: Record<string, Points> } };
+export type Ratings = { season: number; week: number; rows: Rating[]; /** Players who are out and have no projection anyway. */
+  unrated_out?: string[];
+  absent?: Absence[]; swing?: number | null; before: { season?: number; week?: number; points?: Record<string, Points> } };
 export type DraftPlayer = {
   id: string; name: string; position: string; team: string; rookie: boolean; points: Points; low: Points; high: Points;
   adp: Record<"std" | "half" | "ppr" | "superflex", number | null>; why: string;

@@ -204,19 +204,21 @@ def main() -> None:
         )
         this_week = output[DATA / "week.json"] = matchups.build(frames["schedules"], frames["depth"], frames["injuries"], season, games.get, forecast)
         inactives.keep_started(this_week, last, now)
-        inactive_error, listed, rulings = None, None, []
+        inactive_error, listed = None, None
         espn_ids, team_of = props.espn_ids(frames["players"]), {p: r["team"] for p, r in roster.items()}
         if any(not inactives.started(g, now) for g in this_week["games"]):
             try:
                 listed = inactives.download()
             except (requests.RequestException, KeyError, TypeError, ValueError) as exc:  # the official report still stands
                 inactive_error = type(exc).__name__
-            rulings = inactives.ruled_out(this_week, listed, espn_ids, team_of, news.TEAMS, last, now)
+            inactives.listed_out(this_week, listed, espn_ids, team_of, last, now)
         if listed and inactives.due(this_week["games"], now):
-            output[DATA / "unmatched" / "inactives.json"] = inactives.apply(this_week, listed, espn_ids, team_of, now)
-        posted = max([*(g["inactives"] for g in this_week["games"] if g.get("inactives")), *rulings], default=None) or next((s["updated"] for s in previous_status["sources"] if s["id"] == "inactives"), None)
+            inactives.apply(this_week, listed, espn_ids, team_of, now)
+        if listed:
+            output[DATA / "unmatched" / "inactives.json"] = inactives.unmatched(listed, espn_ids)
+        posted = max([*(g["inactives"] for g in this_week["games"] if g.get("inactives")), *(i["date"].astimezone(timezone.utc).isoformat() for i in listed or [] if i["status"] == "Out")], default=None) or next((s["updated"] for s in previous_status["sources"] if s["id"] == "inactives"), None)
         statuses["inactives"] = {
-            "id": "inactives", "label": "Players ruled out by teams, through ESPN", "season": season, "state": "stale" if inactive_error else "ok" if posted else "unpublished",
+            "id": "inactives", "label": "Players listed as out by ESPN", "season": season, "state": "stale" if inactive_error else "ok" if posted else "unpublished",
             "rows": None, "updated": posted, "error": inactive_error,
         }
         lines, unknown, props_error = props.update(

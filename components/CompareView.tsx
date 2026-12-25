@@ -80,7 +80,7 @@ export default function CompareView({ index, updated }: { index: Index; updated:
     ["DraftKings lines", (r) => <span className="inline-block max-w-44 whitespace-normal">{propLines(r) ?? unavailable}</span>],
     ["Status", (_, i) => {
       const { status } = players[i];
-      return week[i] ? week[i].status ?? "No injury report" : (status && status !== "ACT" && ROSTER_STATUS[status]) || "Not rated this week";
+      return week[i] ? week[i].status ?? "No injury report" : ratings.data?.unrated_out?.includes(players[i].id) ? "Out" : (status && status !== "ACT" && ROSTER_STATUS[status]) || "Not rated this week";
     }],
   ];
 

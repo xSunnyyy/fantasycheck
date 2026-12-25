@@ -565,7 +565,7 @@ def test_inactives_count_only_once_the_teams_have_posted_them():
     # Philadelphia's only entry is hours old, so its list is not in and nothing changes there.
     news = [listed("1", "Out"), listed("2", "Active"), listed("3", "Out", "12:00"), listed("4", "Doubtful"), listed("9", "Out", name="Unknown")]
     now = week()
-    assert inactives.apply(now, news, ids, team_of, at("19:00")) == ["Unknown (WR)"]
+    inactives.apply(now, news, ids, team_of, at("19:00"))
     assert [(r["id"], r["status"]) for r in now["injuries"]["HOU"]] == [("a", "Out"), ("b", "Active")] and "PHI" not in now["injuries"]
     early = week()
     inactives.apply(early, news, ids, team_of, at("12:30"))
@@ -578,32 +578,22 @@ def test_inactives_count_only_once_the_teams_have_posted_them():
     assert waiting == week()
 
 
-def test_a_team_ruling_counts_before_the_league_report():
+def test_espn_out_counts_until_the_league_gives_a_status():
     at = datetime.fromisoformat("2026-12-22T12:00:00-05:00")
-    ids, team_of = {str(n): f"p{n}" for n in range(9)}, {f"p{n}": "HOU" for n in range(9)}
-    names = {"PHI": ("Eagles", "Philadelphia"), "HOU": ("Texans", "Houston")}
-    entry = lambda n, comment, status="Out", day="21": {"espn": str(n), "name": f"P{n}", "position": "QB", "status": status, "comment": comment, "date": datetime.fromisoformat(f"2026-12-{day}T15:00:00-05:00")}
-    report = lambda status=None: {"season": 2026, "week": 16, "games": [close_game()], "injuries": {"HOU": [{"id": "p1", "name": "P1", "position": "QB", "status": status, "practice": "Did not practice"}]}}
-    out = lambda w: {r["id"] for r in w["injuries"]["HOU"] if r["status"] == "Out"}
-    listed = [
-        entry(1, "Head coach said Monday that P1 (shoulder) has been ruled out for the Texans' Week 16 game against the Eagles."),
-        entry(2, "P2 (knee) won't play Thursday against Philadelphia."),
-        entry(3, "P3 is progressing well, with a Week 18 return likely a best case."), entry(4, "The Texans expect P4 to miss Week 16."),
-        entry(5, "P5 has been ruled out for the remainder of the game against the Eagles."), entry(6, "P6 has been ruled out against the Jets."),
-        entry(7, "P7 has not been ruled out for Week 16."), entry(8, "P8 has been ruled out for Week 16.", "Questionable"), entry(0, "P0 has been ruled out against the Eagles.", day="10"),
-    ]
+    ids, team_of = {"1": "a", "2": "b", "3": "c"}, dict.fromkeys("abc", "HOU")
+    report = lambda status=None: {"season": 2026, "week": 16, "games": [close_game()], "injuries": {"HOU": [{"id": "a", "name": "A", "position": "QB", "status": status, "practice": "Did not practice"}]}}
+    statuses = lambda w: {r["id"]: r["status"] for r in w["injuries"]["HOU"]}
+    def mark(week, listed, previous={}, now=at):
+        inactives.listed_out(week, listed, ids, team_of, previous, now)
+        return statuses(week)
+    everyone = [listed("1", "Out"), listed("2", "Out"), listed("3", "Doubtful"), listed("9", "Out", name="Unknown")]
     first = report()
-    assert len(inactives.ruled_out(first, listed, ids, team_of, names, {}, at)) == 2 and out(first) == {"p1", "p2"}
-    league = report("Questionable")
-    inactives.ruled_out(league, listed[:1], ids, team_of, names, {}, at)
-    assert out(league) == set()  # the league's own status wins
-    for now_listed, stands in ((None, {"p1", "p2"}), ([entry(1, "P1 did some throwing.")], {"p1"}), ([entry(1, "P1 practiced.", "Questionable")], set())):
-        later = report()
-        inactives.ruled_out(later, now_listed, ids, team_of, names, first, at)
-        assert out(later) == stands
-    new_week = report() | {"week": 17}
-    inactives.ruled_out(new_week, None, ids, team_of, names, first, at)
-    assert out(new_week) == set()
+    assert mark(first, everyone) == {"a": "Out", "b": "Out"} and inactives.unmatched(everyone, ids) == ["Unknown (WR)"]
+    assert mark(report("Questionable"), everyone)["a"] == "Questionable"  # the league's own status wins
+    assert mark(report(), None, first) == {"a": "Out", "b": "Out"}  # ESPN can't be read
+    assert mark(report(), [listed("1", "Active")], first) == {"a": None}
+    assert mark(report() | {"week": 17}, None, first) == {"a": None}
+    assert mark(report(), everyone, now=datetime.fromisoformat("2026-12-24T21:00:00-05:00")) == {"a": None}  # started games stay frozen
 
 
 def test_record_keeps_kickoff_projections_and_grades_only_published_games():

@@ -150,6 +150,7 @@ function WeekRating({ id }: { id: string }) {
   if (!data) return failed ? <p role="alert">This week’s rating didn’t load.</p> : null;
   const f = FORMAT_INDEX[format];
   const rating = data.rows.find((r) => r.id === id);
+  if (!rating && data.unrated_out?.includes(id)) return <p>Week {data.week}: <strong className="text-warn">Out</strong>, so not rated.</p>;
   if (!rating) return <p className="text-sm text-muted">No week {data.week} rating: only expected regulars on teams that play this week are rated.</p>;
   const better = data.rows.filter((r) => r.position === rating.position && r.status !== "Out" && r.points[f] > rating.points[f]).length;
   const moved = change(rating, data.before, f);

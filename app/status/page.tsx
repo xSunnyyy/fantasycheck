@@ -92,7 +92,7 @@ export default function StatusPage() {
               {sources.map((s) => (
                 <tr key={s.id} className="border-t border-line">
                   <th scope="row" className="px-2.5 py-2.5 text-left font-semibold">{s.label}</th>
-                  <td className="px-2.5 py-2.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? (s.id === "inactives" ? "Read about 90 minutes before each kickoff" : "Published after the season") : <strong className="text-warn">Stale: last update failed</strong>}</td>
+                  <td className="px-2.5 py-2.5">{s.state === "ok" ? "Current" : s.state === "unpublished" ? (s.id === "inactives" ? "Nobody listed yet" : "Published after the season") : <strong className="text-warn">Stale: last update failed</strong>}</td>
                   <td className="px-2.5 py-2.5">{formatTime(s.updated)}</td>
                   <td className="px-2.5 py-2.5">{s.rows?.toLocaleString("en-US") ?? "Not available"}</td>
                 </tr>
@@ -217,7 +217,7 @@ export default function StatusPage() {
           <li>Participation data (personnel, box, pressure, coverage) is published after a season ends.</li>
           <li>This season’s personnel, coverage and pressure figures are last season’s, marked Estimate. Blitz, motion and play action are current.</li>
           <li>Raiders and Chargers games before their moves appear under LV and LAC.</li>
-          <li>Official inactives come from ESPN’s public injury list, read every half hour in the 100 minutes before a kickoff. Before that, a player counts as out early only if ESPN’s entry says his team has ruled him out of this week’s game. ESPN’s own guesses are ignored, and the league’s report wins once it gives him a status. If a read fails, the last official report stands.</li>
+          <li>Official inactives come from ESPN’s public injury list, read every half hour in the 100 minutes before a kickoff. Before that, everyone ESPN lists as Out counts as out, including a few it only expects to miss the game. The league’s status replaces it once announced. If a read fails, the last list stands.</li>
           <li>FTN charting (play action, motion, screens, blitz) starts in 2022.</li>
           <li>Depth charts are weekly through 2024 and dated snapshots from 2025.</li>
           <li>The trades file stops at April 17, 2026, so later trades show as “Not a listed trade”.</li>
