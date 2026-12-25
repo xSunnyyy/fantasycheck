@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from . import inactives, matchups
+from . import inactives, matchups, weather
 
 FORMATS = ["std", "half", "ppr"]
 POSITIONS = ["QB", "RB", "WR", "TE"]
@@ -33,7 +33,8 @@ GROUPS = {
     "opponent": ["opponent_allowed"],
     "betting_lines": ["implied_points", "spread"],
     "home": ["home"],
-    "weather": ["wind", "cold"],
+    "weather": ["rain", "wind", "snow"],
+    "freezing": ["freezing"],
     "own_injury": ["questionable", "missed_practice"],
     "teammates_out": ["teammates_out", "freed_work", "starting_qb_change"],
     "age": ["age_over"],
@@ -42,6 +43,8 @@ GROUPS = {
     "scheme_fit": ["scheme_fit"],
     "draft_slot": ["draft_slot"],
 }
+WEATHER = ("weather", "freezing")  # judged on bad-weather games instead, by backtest.pick_weather
+CLEAR = (None, None, 0.0, 0.0)  # temperature, wind, rain, snow
 LEAVES_OUT = ("Out", "Doubtful")
 AGE_LINE = {"QB": 36, "RB": 27, "WR": 30, "TE": 31}
 CATCHING = (("receiving_yards", "rushing_yards"), ("receiving_tds", "rushing_tds"))
@@ -52,6 +55,22 @@ SCORES = {"QB": ("passing_tds", "rushing_tds"), "RB": ("rushing_tds", "receiving
 NO_LINE = {"opp": None, "home": 0.0, "implied": None, "spread": None, "roof": None, "type": "REG"}
 GONE = ("CUT", "RET", "TRD", "TRC", "TRT")  # no longer on the team
 CAN_PLAY = ("ACT", "INA")  # any other roster status means the player cannot play
+
+
+def conditions(weather: tuple, roof: str | None) -> dict:
+    """Weather inputs. A roof that might open counts as closed until the schedule says otherwise, since bad weather closes it."""
+    temp, wind, rain, snow = weather if roof in ("outdoors", "open") else CLEAR
+    return {"rain": rain, "snow": snow, "wind": max(0.0, (wind or 0) - 10.0), "freezing": max(0.0, 32.0 - temp) if temp is not None else 0.0}
+
+
+def bad_weather(f: dict) -> bool:
+    return f["rain"] > 0 or f["snow"] > 0 or f["wind"] >= 5 or f["freezing"] > 0
+
+
+def weather_text(f: dict) -> str:
+    likely = [f"{name} {'likely' if f[name] >= 0.5 else 'possible'}" for name in ("rain", "snow") if f[name] >= 0.2]
+    parts = likely + [f"{f['wind'] + 10:.0f} mph wind"] * (f["wind"] >= 1) + ["below freezing"] * (f["freezing"] > 0)
+    return f"Weather at kickoff: {', '.join(parts)}" if parts else "No bad weather expected"
 
 
 def position_group(position: str) -> str:
@@ -164,7 +183,7 @@ class Panel:
         return dict(shares)
 
     def features(self, player: str, key: tuple, team: str, starter: str | None, out: set | None = None,
-                 weather: tuple = (None, None)) -> dict:
+                 weather: tuple = CLEAR) -> dict:
         """Inputs for one player and week. `starter` is the team's starting QB, `out` the players not expected to play."""
         d = self.players[player]
         position = position_group(d["position"])
@@ -211,9 +230,7 @@ class Panel:
         f["implied_points"] = (line["implied"] if line["implied"] is not None else 22.5) - 22.5
         f["spread"] = line["spread"] or 0.0
         f["home"] = line["home"]
-        temp, wind = weather if line["roof"] not in ("dome", "closed") else (None, None)
-        f["wind"] = max(0.0, (wind or 0) - 10.0)
-        f["cold"] = max(0.0, 40.0 - temp) if temp is not None else 0.0
+        f |= conditions(weather, line["roof"])
         status, practice = d["injuries"].get(key, (None, None))
         f["questionable"] = float(status == "Questionable")
         f["missed_practice"] = float(practice == "Did not practice")
@@ -334,7 +351,7 @@ def low_high(spread: dict, points: float) -> tuple[float, float]:
 SIMPLE = {"K": ["form", "implied_points", "indoors"], "DST": ["form", "opponent_implied", "opponent_gives"]}
 
 
-def simple_features(kind: str, past: list[tuple], given: list[tuple], line: dict, league: float, key: tuple) -> dict:
+def simple_features(kind: str, past: list[tuple], given: list[tuple], line: dict, league: float, key: tuple, weather: tuple = CLEAR) -> dict:
     """`past` holds (key, points) for the kicker or defense, `given` what the opponent has allowed. Both oldest first."""
     past = [r for r in past if r[0] < key][-WINDOW:][::-1]
     given = [r for r in given if r[0] < key][-17:]
@@ -346,7 +363,7 @@ def simple_features(kind: str, past: list[tuple], given: list[tuple], line: dict
         "form": float((np.dot(points, weights) + 6 * league) / (weights.sum() + 6)),
         "season_avg": float(np.mean(this_year)) if this_year else league,
         "recent": average(points[:8], 0.5 ** (np.arange(len(points[:8])) / 3)) if points else league,
-        "games_before": len(past),
+        "games_before": len(past), **conditions(weather, line["roof"]),
     }
     if kind == "K":
         return f | {"implied_points": implied - 22.5, "indoors": float(line["roof"] in ("dome", "closed"))}
@@ -443,7 +460,7 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
         "opponent": f"{line['opp']} allows {abs(f['opponent_allowed_half']):.1f} {'more' if f['opponent_allowed_half'] > 0 else 'fewer'} points a game to {position}s than average",
         "betting_lines": f"Betting lines imply {f['implied_points'] + 22.5:g} points for {team}",
         "home": {1.0: "At home", -1.0: "On the road"}.get(f["home"], "Neutral site"),
-        "weather": "Wind or cold at kickoff" if f["wind"] or f["cold"] else "No strong wind or cold expected",
+        "weather": weather_text(f),
         "own_injury": "Listed as questionable" if f["questionable"] else "Missed practice" if f["missed_practice"] else "Not questionable or missing practice",
         "teammates_out": f"{f['teammates_out']:.0%} of the team's recent {position} work is out{' (' + ', '.join(gone) + ')' if gone else ''}" if f["teammates_out"] >= 0.01 else f"No regular {position} teammates are out",
         "passer": f"{passer or 'A new quarterback'} starts at quarterback, a change from the last few games" if f["starting_qb_change"] else "Same quarterback as the last few games",
@@ -452,7 +469,7 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
         "scheme_fit": "Record against man coverage, and how often this defense plays it",
     }
     # Production, role, efficiency, age and draft slot describe the same thing and their weights offset, so they are shown as one.
-    split = {c: g if g in text else "production" for g in groups for c in GROUPS[g]} | {"starting_qb_change": "passer"}
+    split = {c: g if g in text else "production" for g in groups for c in GROUPS[g]} | {"starting_qb_change": "passer", "freezing": "weather"}
     totals: dict = defaultdict(float)
     for name, value in effect.items():
         totals[split[name.removesuffix("_half")]] += value
@@ -471,7 +488,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     out = {p for p, r in roster.items() if r["status"] not in CAN_PLAY or (r["status"] == "INA" and r["week"] == week)}
     out |= {i["id"] for rows in week_file["injuries"].values() for i in rows if i["status"] in LEAVES_OUT}
     chart = matchups.depth_chart(frames["depth"])
-    sky = {t: ((g["weather"] or {}).get("temp"), (g["weather"] or {}).get("wind")) for g in week_file["games"] for t in (g["home"], g["away"])}
+    sky = {t: weather.expected(g["weather"]) for g in week_file["games"] for t in (g["home"], g["away"])}
     report = {i["id"]: None if i["status"] == "Active" else i["status"] or i["practice"] for rows in week_file["injuries"].values() for i in rows}
     # The depth chart's first healthy quarterback started 96% of games in 2025 and 2026. If he is missing practice, his backup is rated too.
     passers = {t: [r[2] for r in rows if r[0] == "QB" and r[2] not in out] for t, rows in chart.items()}
@@ -552,11 +569,13 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             if player_id is None:
                 continue
             m = model["weekly"][kind]
-            f = simple_features(kind, past, against[line["opp"]] if kind == "DST" else [], line, m["league"], key)
+            f = simple_features(kind, past, against[line["opp"]] if kind == "DST" else [], line, m["league"], key, sky[team])
             value = f[m["use"]] if m["use"] != "model" else float(predict(m["fits"]["half"], [f])[0])
             implied = line["implied"] if line["implied"] is not None else 22.5
             why = [[0, f"Averages {f['season_avg']:.1f} this season"], [0, (
                 f"Betting lines imply {implied:g} points for {team}" if kind == "K" else f"Betting lines imply {implied - (line['spread'] or 0):g} points for {line['opp']}")]]
+            blown = sum(s * f[n] for n, s in zip(m["fits"]["half"]["names"], m["fits"]["half"]["slope"]) if n in ("rain", "snow", "wind", "freezing")) if m["use"] == "model" else 0.0
+            why += [[round(blown, 1), weather_text(f)]] * (abs(blown) >= 0.2)
             add(kind, player_id, name, team, f, [value] * 3, [m["ranges"]["half"]] * 3, why)
 
     same = (previous.get("season"), previous.get("week")) == key

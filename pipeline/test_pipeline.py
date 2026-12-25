@@ -636,7 +636,28 @@ def test_a_catch_never_lowers_a_projection():
 def test_a_new_quarterback_is_its_own_reason():
     names = ["form_half", "teammates_out", "freed_work", "starting_qb_change"]
     model = {"names": names, "slope": [1.0, 1.0, 1.0, -0.7], "center": [0.0] * 4}
-    f = dict.fromkeys(["season_avg_half", "recent_half", "opportunity", "opponent_allowed_half", "implied_points", "home", "wind", "cold", "questionable", "missed_practice", "new_team", "new_coach", "snap_trend", "opportunity_trend", "form_half", "freed_work"], 0.0)
+    f = dict.fromkeys(["season_avg_half", "recent_half", "opportunity", "opponent_allowed_half", "implied_points", "home", "wind", "rain", "snow", "freezing", "questionable", "missed_practice", "new_team", "new_coach", "snap_trend", "opportunity_trend", "form_half", "freed_work"], 0.0)
     why = lambda change: ratings.reasons(model, f | {"games_before": 5, "teammates_out": 0.7, "starting_qb_change": change}, {"opp": "HOU"}, "PHI", "WR", ["production", "teammates_out"], [], "Tanner McKee")
     assert [-0.7, "Tanner McKee starts at quarterback, a change from the last few games"] in why(1.0)
     assert not any("quarterback" in text for _, text in why(0.0))
+
+
+def test_weather_counts_by_its_chance_and_only_outdoors():
+    assert [weather.fell(t) for t in ("Light Rain Temp: 50° F", "Snow showers Temp: 30° F", "30% chance of rain Temp: 60° F", "Sunny Temp: 70° F, Wind: 5", None)] == [(1, 0), (0, 1), (0, 0), (0, 0), (0, 0)]
+    assert weather.expected({"temp": 50, "wind": 18, "precip_chance": 60, "snow": 0}) == (50, 18, 0.6, 0.0)
+    assert weather.expected({"temp": 28, "wind": 5, "precip_chance": 80, "snow": 0.4}) == (28, 5, 0.0, 0.8)
+    assert weather.expected(None) == ratings.CLEAR == (None, None, 0.0, 0.0)
+    storm = (20, 25, 0.0, 0.9)
+    assert ratings.conditions(storm, "outdoors") == {"rain": 0.0, "snow": 0.9, "wind": 15.0, "freezing": 12.0}
+    assert not any(ratings.bad_weather(ratings.conditions(storm, roof)) for roof in ("dome", "closed", None))  # a roof not yet called is taken as closed
+    assert ratings.weather_text(ratings.conditions(storm, "open")) == "Weather at kickoff: snow likely, 25 mph wind, below freezing"
+
+
+def test_weather_is_kept_only_where_it_helps_in_bad_weather():
+    by = {s: [{"rank": 0, "rain": float(i % 5 == 0), "snow": 0.0, "wind": 0.0, "freezing": 0.0, "y_half": 8.0 if i % 5 == 0 else 10.0} for i in range(50)] for s in (1, 2)}
+    helps = lambda extra, s: np.array([r["y_half"] if extra else 10.0 for r in by[s]])
+    assert backtest.pick_weather(helps, by, [1, 2], 1)["kept"] == ["weather", "freezing"]
+    no_cold = lambda extra, s: helps(extra, s) - 5.0 * ("freezing" in extra)
+    assert backtest.pick_weather(no_cold, by, [1, 2], 1)["kept"] == ["weather"]
+    hurts = lambda extra, s: np.full(50, 10.0 if not extra else 12.0)
+    assert backtest.pick_weather(hurts, by, [1, 2], 1)["kept"] == []

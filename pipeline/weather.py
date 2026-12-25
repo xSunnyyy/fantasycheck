@@ -1,4 +1,5 @@
 """Open-Meteo: forecasts for this week, and estimates for past outdoor games with no recorded temperature."""
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -51,6 +52,23 @@ def _request(url: str, games: list[dict], hourly: list[str]) -> list[dict]:
             row = place["hourly"]["time"].index(f"{hour:%Y-%m-%dT%H:%M}")
             out.append({name: place["hourly"][name][row] for name in hourly})
     return out
+
+
+def fell(text: str | None) -> tuple[float, float]:
+    """(rain, snow) as 1 or 0, from the conditions a game book describes at kickoff. A mere chance does not count."""
+    sky = (text or "").split("Temp:")[0]
+    if re.search(r"no rain|chance|possible|threat|%", sky, re.I):
+        return 0.0, 0.0
+    snow = bool(re.search(r"snow|flurr|sleet|wintry", sky, re.I))
+    return float(not snow and bool(re.search(r"\brain|shower|drizzle|storm", sky, re.I))), float(snow)
+
+
+def expected(forecast: dict | None) -> tuple:
+    """(temperature, wind, rain, snow) for the ratings. A 60% chance of rain counts 60% as much as rain."""
+    w = forecast or {}
+    chance, temp = (w.get("precip_chance") or 0) / 100, w.get("temp")
+    snow = bool(w.get("snow")) or (temp is not None and temp <= 32)
+    return temp, w.get("wind"), 0.0 if snow else chance, chance if snow else 0.0
 
 
 def describe(exc: Exception) -> str:

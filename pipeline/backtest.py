@@ -16,7 +16,7 @@ from math import erf
 import numpy as np
 import polars as pl
 
-from . import build, draft, ratings, sources
+from . import build, draft, ratings, sources, weather
 from .ratings import FORMATS, GROUPS, JUDGED, POOL, POSITIONS
 
 import nflreadpy
@@ -210,17 +210,37 @@ def matchup_test(samples: dict[str, list[tuple]], per_week: int = 250) -> dict:
     }
 
 
+def pick_weather(run, by: dict, tested: list[int], judged: int) -> dict:
+    """Which weather inputs to keep. The owner wants all four. Bad weather is rare, so they are judged on those games: the
+    average miss there must fall, without adding more than 0.1% to the miss over every game. `run(extra, season)` projects a season."""
+    listed = [r for s in tested for r in by[s]]
+    keep = np.array([r["rank"] < judged for r in listed])
+    bad = np.array([ratings.bad_weather(r) for r in listed])[keep]
+    actual = np.array([r["y_half"] for r in listed])[keep]
+    errors = lambda extra: actual - np.concatenate([run(extra, s) for s in tested])[keep]
+    plain, tried = errors([]), []
+    for extra in (["weather", "freezing"], ["weather"]):
+        then = errors(extra)
+        tried.append({"inputs": extra, "miss": [round(float(np.abs(e[bad]).mean()), 2) for e in (plain, then)], "lean": [round(float(e[bad].mean()), 2) for e in (plain, then)], "results": int(bad.sum())})
+        if np.abs(then[bad]).mean() < np.abs(plain[bad]).mean() and np.abs(then).mean() <= np.abs(plain).mean() * 1.001:
+            return {"kept": extra} | tried[-1]
+    return {"kept": []} | tried[-1]
+
+
 def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> dict:
     by = defaultdict(list)
     for r in rows:
         by[r["season"]].append(r)
     judged, tested = JUDGED[position], [s for s in range(season - TESTED, season + 1) if s in by]
-    options = [g for g in GROUPS if g != "production"]
+    options = [g for g in GROUPS if g not in ("production", *ratings.WEATHER)]
     pick = lambda before: choose(by, options, ratings.columns, judged, before, FIRST + 2, 0.001)
     tests, versus = defaultdict(list), []
     points, errors = defaultdict(list), defaultdict(list)
+    chosen, before = {s: pick(s) for s in tested}, {s: [r for y in by if y < s for r in by[y]] for s in tested}
+    run = lambda extra, s: ratings.predict(ratings.fit(before[s], ratings.columns([*chosen[s], *extra], "half"), "y_half"), by[s])
+    sky = pick_weather(run, by, tested, judged)
     for s in tested:
-        groups, train = pick(s), [r for y in by if y < s for r in by[y]]
+        groups, train = [*chosen[s], *sky["kept"]], before[s]
         for scoring in FORMATS:
             p = ratings.predict(ratings.fit(train, ratings.columns(groups, scoring), f"y_{scoring}"), by[s])
             points[scoring].append(p)
@@ -235,7 +255,7 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
                 a, b, c, y = np.array(both).T
                 versus.append((order(a, y), order(b, y), order(c, y)))
     use, table = verdict(tests, BASELINES)
-    groups = pick(season + 1)
+    groups = [*pick(season + 1), *sky["kept"]]
     props = props_test(position, {s: by[s] for s in tested}, {f: dict(zip(tested, points[f])) for f in FORMATS}, expert)
     flat = {s: (np.concatenate(points[s]), np.concatenate(errors[s])) for s in FORMATS}
     if use != "model":  # the range has to describe the numbers actually shown
@@ -246,7 +266,7 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
     starters = [(r, p) for r, p in zip([r for s in tested for r in by[s]], shown) if r["rank"] < judged]
     return {
         "samples": results_for(*zip(*starters), spread),
-        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in options if g not in groups], "tests": table, "judged": judged, "props": props, "touchdowns": touchdown_test(by, tested, judged),
+        "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in GROUPS if g not in groups], "weather": sky, "tests": table, "judged": judged, "props": props, "touchdowns": touchdown_test(by, tested, judged),
         "seasons": [tested[0], tested[-1]], "inside": inside(*flat["half"]),
         "expert": dict(zip(("model", "expert", "season_avg"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
         "fits": {s: ratings.fit(rows, ratings.columns(groups, s), f"y_{s}") for s in FORMATS},
@@ -260,8 +280,11 @@ def simple_job(kind: str, rows: list[dict], season: int) -> dict:
         by[r["season"]].append(r | {"rank": 0})
     tests, points, errors = defaultdict(list), [], []
     tested = [s for s in range(season - TESTED, season + 1) if s in by]
+    names = lambda extra: [*ratings.SIMPLE[kind], *(c for g in extra for c in GROUPS[g])]
+    run = lambda extra, s: ratings.predict(ratings.fit([r for y in by if y < s for r in by[y]], names(extra), "y_half"), by[s])
+    sky = pick_weather(run, by, tested, 1)
     for s in tested:
-        p = ratings.predict(ratings.fit([r for y in by if y < s for r in by[y]], ratings.SIMPLE[kind], "y_half"), by[s])
+        p = run(sky["kept"], s)
         points.append(p)
         errors.append(np.array([r["y_half"] for r in by[s]]) - p)
         tests["model"].append(score(by[s], p, 1))
@@ -275,9 +298,9 @@ def simple_job(kind: str, rows: list[dict], season: int) -> dict:
         e = np.array([r["y_half"] for r in pool]) - p
     return {
         "samples": results_for([r for s in tested for r in by[s]], p, ratings.ranges(p, e)),
-        "use": use, "used": BASELINES.get(use, "Model"), "groups": ratings.SIMPLE[kind], "dropped": [], "tests": table, "judged": 32, "seasons": [tested[0], tested[-1]], "inside": inside(p, e), "expert": None,
+        "use": use, "used": BASELINES.get(use, "Model"), "groups": names(sky["kept"]), "dropped": [], "weather": sky, "tests": table, "judged": 32, "seasons": [tested[0], tested[-1]], "inside": inside(p, e), "expert": None,
         "league": float(np.mean([r["y_half"] for r in rows if r["season"] >= season - 1])),
-        "fits": {"half": ratings.fit(rows, ratings.SIMPLE[kind], "y_half")}, "ranges": {"half": ratings.ranges(p, e)},
+        "fits": {"half": ratings.fit(rows, names(sky["kept"]), "y_half")}, "ranges": {"half": ratings.ranges(p, e)},
     }
 
 
@@ -418,11 +441,14 @@ def main() -> None:
 
     # Weekly inputs for everyone who played, at the time.
     known = build.read_json(build.DATA / "weather.json", {"games": {}})["games"]
+    fell = {g: weather.fell(t) for g, t in need("all_conditions", lambda _: pl.concat([
+        nflreadpy.load_pbp(s).select("game_id", "weather").unique("game_id", keep="any") for s in range(FIRST, season + 1)
+    ])).rows()}
     sky, starter = {}, {}
     for g in schedule:
         for side in ("home", "away"):
             key = (g["season"], g["week"], g[f"{side}_team"])
-            sky[key] = (g["temp"], g["wind"]) if g["temp"] is not None else tuple(known.get(g["game_id"]) or (None, None))
+            sky[key] = (*((g["temp"], g["wind"]) if g["temp"] is not None else known.get(g["game_id"]) or (None, None)), *fell.get(g["game_id"], (0.0, 0.0)))
             starter[key] = g[f"{side}_qb_id"]
     lines = {(int(path.stem), int(w), p): {k: v[0] for k, v in stats.items()} for path in (build.DATA / "props").glob("*.json") for w, players in build.read_json(path, {}).items() for p, stats in players.items()}
     pools = defaultdict(list)
@@ -457,7 +483,7 @@ def main() -> None:
     for kind, p, g in meta:
         key = (g["season"], g["week"])
         if g["type"] == "REG" and key[0] >= FIRST:
-            f = ratings.simple_features(kind, results[kind][p], against[g["opp"]] if kind == "DST" else [], panel.lines[*key, g["team"]], league[kind, key[0]], key)
+            f = ratings.simple_features(kind, results[kind][p], against[g["opp"]] if kind == "DST" else [], panel.lines[*key, g["team"]], league[kind, key[0]], key, sky[*key, g["team"]])
             rows[kind].append(f | {"season": key[0], "week": key[1], "y_half": g["points"]})
 
     # Drafts: rosters as of week 1, or week 2 for the two teams whose 2017 opener was postponed.

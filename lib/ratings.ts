@@ -25,6 +25,8 @@ export type Test = { name: string; miss: number; order: number | null };
 export type PositionModel = {
   used: string; groups?: string[]; dropped?: string[]; tests: Test[]; seasons: [number, number]; inside?: number; judged?: number;
   expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number; props?: Props;
+  /** Average miss and lean in bad-weather games, without and with weather. */
+  weather?: { kept: string[]; miss: [number, number]; lean: [number, number]; results: number };
   touchdowns?: { used: string; tests: Test[]; seasons: [number, number]; calibration: [number, number][] };
 };
 export type Model = { trained_through: [number, number]; matchup: { use: boolean; games: number; seasons: [number, number]; calibration: [number, number, number][] } } & Record<"weekly" | "draft" | "draft_early", Record<string, PositionModel>>;

@@ -160,9 +160,14 @@ export default function StatusPage() {
           </li>
           <li>Tests cover likely starters who played: the top {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => `${m.judged} ${q}s`).join(", ")} by recent average each week. Late scratches are not counted as misses.</li>
           <li>Past weeks use the weather and starting quarterback that actually happened. Live ratings use a forecast and the depth chart, so expect them to do slightly worse.</li>
+          <li>
+            <strong>Weather</strong> means rain, wind above 10 mph, snow and temperatures below freezing. It is judged on past games with rain, snow, freezing cold or 15 mph wind, and kept only if it cuts the average miss there without adding more than 0.1% to the miss overall.{" "}
+            {Object.entries(model.weekly).flatMap(([q, m]) => (m.weather ? [`${q} ${m.weather.miss[0].toFixed(2)} to ${m.weather.miss[1].toFixed(2)}${m.weather.kept.length === 2 ? "" : m.weather.kept.length ? " (freezing left out)" : " (not used)"}`] : [])).join(", ")}.
+            {" "}Rain and snow count by their forecast chance, and a roof that might open counts as closed. Only about 24 games since 2017 had snow, so that effect is the least certain.
+          </li>
           <li>The low to high range held {Object.entries(model.weekly).map(([q, m]) => `${Math.round((m.inside ?? 0) * 100)}% of ${q}`).join(", ")} results, against a goal of 60%.</li>
           {Object.entries(model.weekly).filter(([, m]) => m.expert).map(([q, m]) => <li key={q}><strong>{q}</strong> keeps {words(m.groups)}. Tested and left out: {words(m.dropped)}.</li>)}
-          <li><strong>K and DST</strong> use a simple method: their own average pulled toward the league’s, plus betting lines, a roof for kickers, and what the opponent usually gives up to defenses.</li>
+          <li><strong>K and DST</strong> use a simple method: their own average pulled toward the league’s, plus betting lines, a roof and the weather for kickers, and what the opponent usually gives up to defenses.</li>
           <li>Weights were last fitted through week {model.trained_through[1]} of {model.trained_through[0]}. They are refitted when a new season starts.</li>
         </ul>
         <h3>Player props</h3>
