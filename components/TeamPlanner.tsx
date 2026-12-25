@@ -233,48 +233,11 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               {" "}Once a game starts, its players stay where this page had them, so correct any it has wrong. Real points replace the projection when the stats are published, usually the next morning. <Link className="link" href="/status#tests">How the ratings tested</Link>
             </p>
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 min-[960px]:grid-cols-[minmax(0,1fr)_380px]">
-            <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <h2>Who steps in</h2>
-              {missing.length === 0 ? <p>None of your rated players is out, questionable or missing practice.</p> : (
-                <ul className="grid gap-3.5 md:grid-cols-2">
-                  {missing.map(({ m, out, absence, starts, next }) => {
-                    const mine = absence && saved.players.includes(absence.backup);
-                    const better = absence && starts && !mine && absence.points[f] > (next?.points ?? 0);
-                    return (
-                      <li key={m.id} className="panel content-start p-2 pb-4">
-                        <div className="flex items-center gap-3 p-3">
-                          {m.team && <Team team={m.team} large />}
-                          <Who id={m.id} name={m.name}>{m.position}, <strong className="font-semibold text-warn">{out ? "Out" : `${m.rating!.status}, not ruled out`}</strong></Who>
-                        </div>
-                        {absence && (
-                          <div className="flex items-center gap-3 rounded-[17px] bg-band p-3">
-                            <Team team={absence.team} large />
-                            <Who id={absence.backup} name={absence.backup_name}>{out ? "takes his job" : "takes his job if he sits"}</Who>
-                            <span className="flex items-baseline gap-2">
-                              {absence.before && absence.points[f] - absence.before[f] >= 0.5 && <span className="text-muted"><span className="sr-only">up from </span><s>{absence.before[f].toFixed(1)}</s></span>}
-                              <strong className="text-2xl font-[750] tracking-[-.02em] [font-stretch:118%]">{absence.points[f].toFixed(1)}</strong>
-                            </span>
-                          </div>
-                        )}
-                        <p className="px-3 pt-3">
-                          {!starts ? "He wouldn’t be in your best lineup, so nothing changes."
-                            : next ? <>{out ? "Start " : "If he sits, start "}<strong>{next.name}</strong> in his place, projected {next.points!.toFixed(1)}.</>
-                            : <strong className="text-warn">{out ? "No one on your bench can fill his spot." : "If he sits, no one on your bench can fill his spot."}</strong>}
-                          {absence && next?.id !== absence.backup && ` ${absence.backup_name} ${!mine ? "isn’t on your team." : starters.some((s) => s.player?.id === absence.backup) ? "is already in your lineup." : "is on your team."}`}
-                          {better && <strong> He projects higher than your replacement, so add him if he’s available.</strong>}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              <p className="max-w-[80ch] text-sm text-muted">From official injury reports, rosters, depth charts and the inactives teams name 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
-            </section>
+          <div className={`grid grid-cols-[minmax(0,1fr)] gap-7 ${bench.length ? "min-[960px]:grid-cols-2" : ""}`}>
             {bench.length > 0 && (
-              <section className="panel p-5">
+              <section className="panel flex flex-col p-5">
                 <h2>Bench</h2>
-                <ul className="mt-1">
+                <ul className="mt-1 grid flex-1">
                   {bench.map((m) => (
                     <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={detail(m)}>
                       {m.points !== null ? <span className="text-right"><span className="number block">{m.points.toFixed(1)}</span><span className="text-xs text-muted">{m.final ? "scored" : `${m.rating!.low[f].toFixed(1)} to ${m.rating!.high[f].toFixed(1)}`}</span></span>
@@ -284,9 +247,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 </ul>
               </section>
             )}
-          </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 min-[960px]:grid-cols-2">
-            <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
+            <section className="panel grid grid-cols-[minmax(0,1fr)] content-start gap-3 p-5">
               <h2>This week’s matchup</h2>
               {odds !== null && (
                 <div className="grid gap-2">
@@ -318,40 +279,77 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               )}
               <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. Their lineup clears each week. <Link className="link" href="/status#tests">How it tested</Link></p>
             </section>
-            <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
-              <h2>Pickups that would help this week</h2>
-              {adds.length === 0 ? <p>No {everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
-                <ul>
-                  {adds.map(({ player: p, gain, over }) => {
-                    const next = later.ahead?.(p.team, p.position, 1)[0];
-                    return (
-                      <PlayerLine key={p.id} team={p.team} id={p.id} name={p.name} detail={<>
-                        {p.position} {p.rating!.home < 0 ? "at" : "vs"} {p.rating!.opp}, {p.points!.toFixed(1)} projected. {over ? `Would replace ${over.name}.` : "Would fill an empty spot."}
-                        {next && <span className="block">Next: <Opponent game={next} /></span>}
-                        {(newStarters.has(p.id) || strength.some((s) => s.position === p.position && s.verdict === "Weak")) && <span className="mt-1 flex flex-wrap gap-1.5">{newStarters.has(p.id) && <span className="pill up">New starter</span>}{strength.some((s) => s.position === p.position && s.verdict === "Weak") && <span className="pill">Your weak spot</span>}</span>}
-                      </>}>
-                        <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span>
-                        <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>
-                      </PlayerLine>
-                    );
-                  })}
-                </ul>
-              )}
-              {alsoNew.length > 0 && <p><strong className="font-semibold">Also starting now because someone is out:</strong> {alsoNew.map((m, i) => <span key={m.id}>{i > 0 && ", "}<Link className="link" href={`/player?id=${m.id}`}>{m.name}</Link> ({m.position}, {m.points!.toFixed(1)})</span>)}. They wouldn’t improve your lineup this week.</p>}
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>
-              {(saved.taken?.length ?? 0) > 0 && (
-                <details>
-                  <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
-                  <ul>{saved.taken!.map(describe).map((m) => (
-                    <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={m.position}>
-                      <button className="control" aria-label={`${m.name} is available`} onClick={() => change({ ...saved, taken: saved.taken!.filter((p) => p !== m.id) }, `${m.name} is available again.`)}>Available</button>
-                    </PlayerLine>
-                  ))}</ul>
-                </details>
-              )}
-              <p className="text-sm text-muted">The + is how much your projected total would rise. This site can’t see your league, so it hides the best season averages, enough to fill {saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.</p>
-            </section>
           </div>
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <h2>Who steps in</h2>
+            {missing.length === 0 ? <p>None of your rated players is out, questionable or missing practice.</p> : (
+              <ul className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+                {missing.map(({ m, out, absence, starts, next }) => {
+                  const mine = absence && saved.players.includes(absence.backup);
+                  const better = absence && starts && !mine && absence.points[f] > (next?.points ?? 0);
+                  return (
+                    <li key={m.id} className="panel content-start p-2 pb-4">
+                      <div className="flex items-center gap-3 p-3">
+                        {m.team && <Team team={m.team} large />}
+                        <Who id={m.id} name={m.name}>{m.position}, <strong className="font-semibold text-warn">{out ? "Out" : `${m.rating!.status}, not ruled out`}</strong></Who>
+                      </div>
+                      {absence && (
+                        <div className="flex items-center gap-3 rounded-[17px] bg-band p-3">
+                          <Team team={absence.team} large />
+                          <Who id={absence.backup} name={absence.backup_name}>{out ? "takes his job" : "takes his job if he sits"}</Who>
+                          <span className="flex items-baseline gap-2">
+                            {absence.before && absence.points[f] - absence.before[f] >= 0.5 && <span className="text-muted"><span className="sr-only">up from </span><s>{absence.before[f].toFixed(1)}</s></span>}
+                            <strong className="text-2xl font-[750] tracking-[-.02em] [font-stretch:118%]">{absence.points[f].toFixed(1)}</strong>
+                          </span>
+                        </div>
+                      )}
+                      <p className="px-3 pt-3">
+                        {!starts ? "He wouldn’t be in your best lineup, so nothing changes."
+                          : next ? <>{out ? "Start " : "If he sits, start "}<strong>{next.name}</strong> in his place, projected {next.points!.toFixed(1)}.</>
+                          : <strong className="text-warn">{out ? "No one on your bench can fill his spot." : "If he sits, no one on your bench can fill his spot."}</strong>}
+                        {absence && next?.id !== absence.backup && ` ${absence.backup_name} ${!mine ? "isn’t on your team." : starters.some((s) => s.player?.id === absence.backup) ? "is already in your lineup." : "is on your team."}`}
+                        {better && <strong> He projects higher than your replacement, so add him if he’s available.</strong>}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="text-sm text-muted">From official injury reports, rosters, depth charts and the inactives teams name 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
+          </section>
+          <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
+            <h2>Pickups that would help this week</h2>
+            {adds.length === 0 ? <p>No {everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
+              <ul className="grid gap-x-10 min-[960px]:grid-cols-2 min-[960px]:[&>li:nth-child(2)]:border-t-0">
+                {adds.map(({ player: p, gain, over }) => {
+                  const next = later.ahead?.(p.team, p.position, 1)[0];
+                  return (
+                    <PlayerLine key={p.id} team={p.team} id={p.id} name={p.name} detail={<>
+                      {p.position} {p.rating!.home < 0 ? "at" : "vs"} {p.rating!.opp}, {p.points!.toFixed(1)} projected. {over ? `Would replace ${over.name}.` : "Would fill an empty spot."}
+                      {next && <span className="block">Next: <Opponent game={next} /></span>}
+                      {(newStarters.has(p.id) || strength.some((s) => s.position === p.position && s.verdict === "Weak")) && <span className="mt-1 flex flex-wrap gap-1.5">{newStarters.has(p.id) && <span className="pill up">New starter</span>}{strength.some((s) => s.position === p.position && s.verdict === "Weak") && <span className="pill">Your weak spot</span>}</span>}
+                    </>}>
+                      <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span>
+                      <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>
+                    </PlayerLine>
+                  );
+                })}
+              </ul>
+            )}
+            {alsoNew.length > 0 && <p><strong className="font-semibold">Also starting now because someone is out:</strong> {alsoNew.map((m, i) => <span key={m.id}>{i > 0 && ", "}<Link className="link" href={`/player?id=${m.id}`}>{m.name}</Link> ({m.position}, {m.points!.toFixed(1)})</span>)}. They wouldn’t improve your lineup this week.</p>}
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>
+            {(saved.taken?.length ?? 0) > 0 && (
+              <details>
+                <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
+                <ul>{saved.taken!.map(describe).map((m) => (
+                  <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={m.position}>
+                    <button className="control" aria-label={`${m.name} is available`} onClick={() => change({ ...saved, taken: saved.taken!.filter((p) => p !== m.id) }, `${m.name} is available again.`)}>Available</button>
+                  </PlayerLine>
+                ))}</ul>
+              </details>
+            )}
+            <p className="text-sm text-muted">The + is how much your projected total would rise. This site can’t see your league, so it hides the best season averages, enough to fill {saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.</p>
+          </section>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <h2>Weeks ahead</h2>
             {later.ahead && weeksAhead.length > 0 ? (
