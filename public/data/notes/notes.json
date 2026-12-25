@@ -1,5 +1,5 @@
 {
- "read_through": "2026-12-24T23:13Z",
+ "read_through": "2026-12-25T04:31Z",
  "notes": [
   {
    "player_id": "00-0039165",
@@ -15,26 +15,26 @@
   },
   {
    "player_id": "00-0038797",
-   "summary": "With Charbonnet out, Wilson is expected to lead Seattle's backfield against the Rams on Friday. That should mean a clear jump in carries, though Joe Mixon could also be available.",
-   "impact": "up",
-   "confidence": "medium",
+   "summary": "Wilson moves up with Charbonnet out Friday against the Rams, but his share is less certain than it looked. CBS expects him to start ahead of Joe Mixon, while a Yahoo headline says Seattle plans to start Mixon. Wilson has also had fumbling problems this season.",
+   "impact": "unclear",
+   "confidence": "low",
    "sources": [
-    "https://www.rotowire.com/football/player/emanuel-wilson-17593",
-    "https://www.espn.com/nfl/story/_/id/50875170/seahawks-rule-charbonnet-jobe-christmas-game-rams",
-    "https://www.nytimes.com/athletic/7887892/2026/12/24/zach-charbonnet-seahawks-joe-mixon/"
+    "https://www.cbssports.com/nfl/news/zach-charbonnet-concussion-ruled-out-joe-mixon-seahawks-debut-christmas-rams/",
+    "https://sports.yahoo.com/nfl/articles/tank-dell-inactive-thursday-night-235525850.html"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-25T15:34Z",
    "expires_at": "2026-12-26T14:00Z"
   },
   {
    "player_id": "00-0033897",
-   "summary": "A report says Mixon could be available for Seattle on Friday with Charbonnet out. Emanuel Wilson is expected to lead the backfield, so any Mixon workload is uncertain.",
-   "impact": "unclear",
+   "summary": "Mixon is expected to make his Seattle debut Friday against the Rams, his first game since the 2024 season. Reports disagree on his role: CBS expects him to back up Emanuel Wilson, while a Yahoo headline says Seattle plans to start him. Check the lineup before kickoff.",
+   "impact": "up",
    "confidence": "low",
    "sources": [
-    "https://www.nytimes.com/athletic/7887892/2026/12/24/zach-charbonnet-seahawks-joe-mixon/"
+    "https://www.cbssports.com/nfl/news/zach-charbonnet-concussion-ruled-out-joe-mixon-seahawks-debut-christmas-rams/",
+    "https://sports.yahoo.com/nfl/articles/tank-dell-inactive-thursday-night-235525850.html"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-25T15:34Z",
    "expires_at": "2026-12-26T14:00Z"
   },
   {
@@ -350,40 +350,16 @@
    "expires_at": "2027-01-03T22:17Z"
   },
   {
-   "player_id": "00-0038555",
-   "summary": "Bigsby is listed first among Philadelphia's running backs for Thursday night's game against Houston now that Saquon Barkley is on injured reserve. Will Shipley may split the work, so his share is not certain.",
-   "impact": "up",
-   "confidence": "low",
-   "sources": [
-    "https://www.espn.com/nfl/story/_/id/50868781/sources-eagles-put-saquon-barkley-season-ending-ir",
-    "https://www.espn.com/nfl/preview?gameId=401873140"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-25T14:00Z"
-  },
-  {
-   "player_id": "00-0039746",
-   "summary": "Saquon Barkley's move to injured reserve leaves more backfield work in Philadelphia. Shipley should share it with Tank Bigsby on Thursday night, but the split has not been reported.",
-   "impact": "up",
-   "confidence": "low",
-   "sources": [
-    "https://www.espn.com/nfl/story/_/id/50868781/sources-eagles-put-saquon-barkley-season-ending-ir",
-    "https://www.espn.com/nfl/preview?gameId=401873140"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-25T14:00Z"
-  },
-  {
    "player_id": "00-0038400",
-   "summary": "McKee starts for Philadelphia on Thursday night against Houston, according to his head coach. Rookie Cole Payton may also get some snaps, which could trim his chances.",
-   "impact": "up",
-   "confidence": "high",
+   "summary": "McKee started for Philadelphia on Thursday with Jalen Hurts and Joe Milton out for the season, but he struggled to move the ball in a loss to Houston. ESPN's reporter argued rookie Cole Payton should get a look. The team has not announced a change for the January 3 game in San Francisco.",
+   "impact": "down",
+   "confidence": "medium",
    "sources": [
-    "https://www.nytimes.com/athletic/7883434/2026/12/22/nick-sirianni-says-tanner-mckee-will-start-for-eagles-vs-texans/",
-    "https://www.espn.com/nfl/preview?gameId=401873140"
+    "https://www.espn.com/nfl/story/_/id/50874851/2026-nfl-philadelphia-eagles-houston-texans-christmas-eve",
+    "https://sports.yahoo.com/nfl/articles/happened-jalen-hurts-joe-milton-001740902.html"
    ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-25T14:00Z"
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0039398",
@@ -578,6 +554,84 @@
    ],
    "created_at": "2026-12-25T02:09Z",
    "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0038977",
+   "summary": "Dell was inactive for Houston's Thursday win in Philadelphia with an abdomen injury, ending a run of eight straight games played. The Texans do not play again until January 4 in Green Bay, which gives him extra time to recover. No return date was reported.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/tank-dell-inactive-thursday-night-235525850.html",
+    "https://www.rotowire.com/football/player/tank-dell-16935"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2027-01-04T15:34Z"
+  },
+  {
+   "player_id": "00-0040583",
+   "summary": "Marks hurt his ankle Thursday in Philadelphia but returned and finished with 17 carries and two catches. That suggests he should keep Houston's lead back job, though the ankle is worth watching before the January 4 game in Green Bay.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/woody-marks-18449"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2027-01-04T15:34Z"
+  },
+  {
+   "player_id": "00-0031203",
+   "summary": "Chicago tried out two other kickers this week after Santos missed from 50 yards in the loss to Buffalo. Neither was signed, so he should still kick Friday against Green Bay, but his hold on the job looks less secure.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://www.profootballrumors.com/2026/12/bears-work-out-kickers-harrison-mevis-matthew-wright"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2026-12-26T14:00Z"
+  },
+  {
+   "player_id": "00-0039229",
+   "summary": "Smyth will stay New Orleans' kicker for Sunday against Arizona after missing two kicks in Week 15 and facing competition from Tanner Brown. More misses could cost him the job.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/nfc-notes-bucky-irving-damien-lewis-buccaneers-panthers-saints/"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0041035",
+   "summary": "Stribling will not come off injured reserve for Sunday's game in Kansas City. His coach said the ankle has had no setbacks and hopes to have him back next week.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/nfc-notes-carson-beck-49ers-cardinals-rams-coach-in-waiting/"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2027-01-01T14:00Z"
+  },
+  {
+   "player_id": "00-0034173",
+   "summary": "San Francisco worked out three other kickers this week amid Pineiro's struggles. His coach backed him in public, so he looks set to kick Sunday in Kansas City, but the team now has replacements in mind.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/nfc-notes-carson-beck-49ers-cardinals-rams-coach-in-waiting/"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0034796",
+   "summary": "Two ESPN reporters would be surprised if Jackson plays again this season unless he pushes to return from his thumb injury. Baltimore is out of the playoff race. This is their read, not a team decision.",
+   "impact": "down",
+   "confidence": "low",
+   "sources": [
+    "https://nfltraderumors.co/afc-notes-mike-mccarthy-lamar-jackson-calais-campbell-bengals-ravens-steelers/"
+   ],
+   "created_at": "2026-12-25T15:34Z",
+   "expires_at": "2027-01-04T15:34Z"
   }
  ]
 }
