@@ -631,3 +631,12 @@ def test_win_chance_is_honest_on_known_odds():
 def test_a_catch_never_lowers_a_projection():
     assert ratings.in_order([8.5, 8.3, 7.9]) == [8.3, 8.3, 8.3]
     assert ratings.in_order([5.0, 6.0, 7.0]) == [5.0, 6.0, 7.0]
+
+
+def test_a_new_quarterback_is_its_own_reason():
+    names = ["form_half", "teammates_out", "freed_work", "starting_qb_change"]
+    model = {"names": names, "slope": [1.0, 1.0, 1.0, -0.7], "center": [0.0] * 4}
+    f = dict.fromkeys(["season_avg_half", "recent_half", "opportunity", "opponent_allowed_half", "implied_points", "home", "wind", "cold", "questionable", "missed_practice", "new_team", "new_coach", "snap_trend", "opportunity_trend", "form_half", "freed_work"], 0.0)
+    why = lambda change: ratings.reasons(model, f | {"games_before": 5, "teammates_out": 0.7, "starting_qb_change": change}, {"opp": "HOU"}, "PHI", "WR", ["production", "teammates_out"], [], "Tanner McKee")
+    assert [-0.7, "Tanner McKee starts at quarterback, a change from the last few games"] in why(1.0)
+    assert not any("quarterback" in text for _, text in why(0.0))

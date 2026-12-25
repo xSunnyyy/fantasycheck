@@ -39,7 +39,7 @@ A rebuild with `--history` also downloads about 1 GB, and takes a minute or two 
 
 `.github/workflows/data.yml` runs the tests, rebuilds the data, and commits to `main` only if something changed. All times are Eastern, and GitHub handles daylight saving:
 
-- September to February: daily at 7:17 a.m., plus Sundays at 11:35 a.m. and 12:20 p.m.
+- September to February: daily at 7:17 a.m., 12:20, 4:20 and 8:20 p.m., plus every half hour in the 100 minutes before a kickoff.
 - March to August: Mondays at 7:17 a.m.
 
 It also runs when pipeline code changes on `main`. GitHub can start scheduled runs late. To run one yourself, go to **Actions > Update data > Run workflow**.

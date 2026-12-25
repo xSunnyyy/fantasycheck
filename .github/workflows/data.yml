@@ -5,6 +5,8 @@ on:
     # GitHub adjusts these for daylight saving time. Odd minutes avoid the busy top of the hour.
     - cron: "17 7 * 9-12,1,2 *" # daily in season
       timezone: "America/New_York"
+    - cron: "20 12,16,20 * 9-12,1,2 *" # again in season, for injury news; rosters and reports are posted around noon
+      timezone: "America/New_York"
     - cron: "5,35 8-20 * 9-12,1,2 *" # game days: stops at once unless a kickoff is under 100 minutes away
       timezone: "America/New_York"
     - cron: "17 7 * 3-8 1" # weekly in the off-season

@@ -429,7 +429,7 @@ def step_ins(shares: dict[str, float], chart: list[str], out: set, jobs: int) ->
     return dict(zip([p for p in regulars if p in out], [p for p in healthy[:jobs] if p not in regulars]))
 
 
-def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: list[str], gone: list[str] = []) -> list[list]:
+def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: list[str], gone: list[str] = [], passer: str | None = None) -> list[list]:
     """[points added or removed, plain-English reason] against a typical player, largest first. Half PPR."""
     effect = {n: s * (f[n] - c) for n, s, c in zip(model["names"], model["slope"], model["center"])}
     touch = {"QB": "passes and runs", "RB": "carries and targets"}.get(position, "targets")
@@ -445,14 +445,14 @@ def reasons(model: dict, f: dict, line: dict, team: str, position: str, groups: 
         "home": {1.0: "At home", -1.0: "On the road"}.get(f["home"], "Neutral site"),
         "weather": "Wind or cold at kickoff" if f["wind"] or f["cold"] else "No strong wind or cold expected",
         "own_injury": "Listed as questionable" if f["questionable"] else "Missed practice" if f["missed_practice"] else "Not questionable or missing practice",
-        "teammates_out": " and ".join([f"{f['teammates_out']:.0%} of the team's recent {position} work is out{' (' + ', '.join(gone) + ')' if gone else ''}"] * (f["teammates_out"] >= 0.01) + ["the starting quarterback is new"] * (f["starting_qb_change"] > 0))
-        or f"No regular {position} teammates are out",
+        "teammates_out": f"{f['teammates_out']:.0%} of the team's recent {position} work is out{' (' + ', '.join(gone) + ')' if gone else ''}" if f["teammates_out"] >= 0.01 else f"No regular {position} teammates are out",
+        "passer": f"{passer or 'A new quarterback'} starts at quarterback, a change from the last few games" if f["starting_qb_change"] else "Same quarterback as the last few games",
         "team_change": "New to this team" if f["new_team"] else "Settled with this team",
         "coaching_change": "New head coach or coordinator" if f["new_coach"] else "Same coaches, or long enough to settle",
         "scheme_fit": "Record against man coverage, and how often this defense plays it",
     }
     # Production, role, efficiency, age and draft slot describe the same thing and their weights offset, so they are shown as one.
-    split = {c: g if g in text else "production" for g in groups for c in GROUPS[g]}
+    split = {c: g if g in text else "production" for g in groups for c in GROUPS[g]} | {"starting_qb_change": "passer"}
     totals: dict = defaultdict(float)
     for name, value in effect.items():
         totals[split[name.removesuffix("_half")]] += value
@@ -530,7 +530,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
         f, points, shift = project(player_id, position, team, out)
         m = model["weekly"][position]
         gone = [panel.players[p]["name"] for p, v in sorted(panel.recent_shares(team, position, key).items(), key=lambda i: -i[1]) if v >= 0.05 and p in out and p != player_id]
-        why = reasons(m["fits"]["half"], f, panel.lines[*key, team], team, position, m["groups"], gone) if m["use"] == "model" else [[0, "An average is used because the model did not beat it"]]
+        why = reasons(m["fits"]["half"], f, panel.lines[*key, team], team, position, m["groups"], gone, starters.get(team) and panel.players[starters[team]]["name"] if starters.get(team) in panel.players else None) if m["use"] == "model" else [[0, "An average is used because the model did not beat it"]]
         points = [p + v for p, v in zip(points, shift)]
         if abs(shift[1]) >= 0.2:
             listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
