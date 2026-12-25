@@ -127,7 +127,7 @@ export default function MatchupsView({ index, updated }: { index: Index; updated
         ))}
       </nav>
       <div className="panel grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-5 p-5 md:grid-cols-[340px_minmax(0,1fr)]">
-      <div className="grid gap-2.5"><Sides game={game} />{game.home_implied !== null && game.home_score === null && <p className="text-[13px] text-muted">Points betting lines expect.</p>}</div>
+      <div className="grid gap-2.5"><Sides game={game} />{game.home_implied !== null && <p className="text-[13px] text-muted">{game.home_score === null ? "Points betting lines expect." : "Final score. The mark is what betting lines expected."}</p>}</div>
       <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>

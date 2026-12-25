@@ -57,7 +57,7 @@ export default function Home() {
               </ul>
             </section>
           ))}
-          <p className="text-sm text-muted">Bars show the points betting lines expect from each team. Times are Eastern.</p>
+          <p className="text-sm text-muted">Bars show the points betting lines expect from each team. After a game, they show the final score, with a mark at the expected points. Times are Eastern.</p>
           <section className="grid gap-2">
             <h2>Player news</h2>
             <NewsList items={latest} players={getPlayers(new Set(latest.flatMap((i) => i.players)))} limit={8} />
