@@ -19,7 +19,7 @@ export type MatchupPlayer = {
 };
 export type Forecast = { temp: number; wind: number; gusts: number | null; precip_chance: number | null; precip: number | null; snow: number | null; made: string };
 export type Game = {
-  id: string; kickoff: string; time_known: boolean; stage: string; home: string; away: string;
+  id: string; /** ESPN's number for the game. */ espn?: string | null; kickoff: string; time_known: boolean; stage: string; home: string; away: string;
   home_score: number | null; away_score: number | null; neutral: boolean; spread: number | null; total: number | null;
   home_implied: number | null; away_implied: number | null; roof: string | null; weather: Forecast | null; stadium: string | null;
   /** When both or either team’s official inactives were read, if they have been. */

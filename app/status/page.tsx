@@ -199,6 +199,11 @@ export default function StatusPage() {
           <li>No sportsbook touchdown odds are used, because no free source was found that allows it without a key. DraftKings yardage lines were tried as an input and barely helped, so they are left out.</li>
           <li>It is shown on its own and does not change the projected points, which already allow for touchdowns.</li>
         </ul>
+        <h3>Projections during games</h3>
+        <p className="max-w-[75ch]">
+          While a game is on, a projection becomes points so far plus the share of the kickoff projection for the time left. This was checked after each quarter on 4,579 games from 2025 and 2026, using each player’s recent average in place of the projection.
+          At halftime the average miss fell from 6.7 to 4.9 points at QB, 5.9 to 4.0 at RB, 5.5 to 3.8 at WR and 4.8 to 3.4 at TE. Assuming a player keeps up his pace did worse. Kickers and defenses weren’t tested. The live points themselves matched the published stats in all 224 games checked, weeks 1 to 15 of 2026.
+        </p>
         <h3>Chance of winning a matchup</h3>
         <p className="max-w-[75ch]">
           {model.matchup.games.toLocaleString("en-US")} pairs of random lineups from {model.matchup.seasons[0]} to {model.matchup.seasons[1]}, with the size of a typical swing fitted on earlier seasons only.{" "}

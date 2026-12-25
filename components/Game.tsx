@@ -1,11 +1,13 @@
+import type { GameNow } from "@/lib/live";
 import { TEAM_COLORS } from "@/lib/teams";
 import type { Game } from "@/lib/types";
 import Team from "./Team";
 
 const MOST = 34; // few teams are ever expected to score more
 
-/** Both teams as bars: the points betting lines expect, then the final score with a mark where they expected it. */
-export default function Sides({ game: g }: { game: Game }) {
+/** Both teams as bars: the points betting lines expect, then the live or final score with a mark where they expected it. */
+export default function Sides({ game, now }: { game: Game; now?: GameNow }) {
+  const g = now ? { ...game, home_score: now.home, away_score: now.away } : game;
   const most = Math.max(MOST, g.home_score ?? 0, g.away_score ?? 0);
   const at = (points: number) => `${Math.min(100, (points / most) * 100)}%`;
   return (

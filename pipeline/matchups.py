@@ -101,7 +101,7 @@ def build(schedule, depth, injuries, season: int, games_of, forecasts: dict) -> 
         kickoff = datetime.fromisoformat(f"{g['gameday']} {g['gametime'] or '00:00'}").replace(tzinfo=EASTERN)
         home_total, away_total = implied_totals(g["spread_line"], g["total_line"])
         games.append({
-            "id": g["game_id"], "kickoff": kickoff.isoformat(), "time_known": bool(g["gametime"]), "stage": g["game_type"],
+            "id": g["game_id"], "espn": g.get("espn"), "kickoff": kickoff.isoformat(), "time_known": bool(g["gametime"]), "stage": g["game_type"],
             "home": g["home_team"], "away": g["away_team"], "home_score": g["home_score"], "away_score": g["away_score"],
             "neutral": g["location"] == "Neutral", "spread": g["spread_line"], "total": g["total_line"],
             "home_implied": home_total, "away_implied": away_total, "roof": g["roof"], "weather": forecasts.get(g["game_id"]), "stadium": g["stadium"],

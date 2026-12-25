@@ -4,11 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, useFormat, usePlayers } from "@/lib/client";
 import { useNotes } from "@/lib/news";
+import { expected, outlook, useLive } from "@/lib/live";
 import { change, percent, rankBoard, signed, SMALL_SAMPLE, useDraft, useRatings, type Rating } from "@/lib/ratings";
 import type { Row } from "@/lib/types";
 import { Head, Loading, ScoringToggle, Segments, Select } from "./Controls";
 import { NOTE_HELP, NoteList } from "./News";
-import { Delta, Scale, Strip, Who } from "./Projection";
+import { Clock, Delta, LiveNote, Scale, Score, Strip, Who } from "./Projection";
 import SortableTable from "./SortableTable";
 import Team from "./Team";
 
@@ -28,7 +29,7 @@ export function Reasons({ rating }: { rating: Rating }) {
   );
 }
 
-const SORTS = { points: "Projected", change: "Change", td: "TD chance" };
+const SORTS = { points: "Points", change: "Change", td: "TD chance" };
 type Sort = keyof typeof SORTS;
 const LIMIT = 60;
 
@@ -36,6 +37,7 @@ function Weekly({ position }: { position: string }) {
   const { data, failed } = useRatings();
   const [format] = useFormat();
   const notes = useNotes();
+  const live = useLive();
   const [sort, setSort] = useState<{ key: Sort; up: boolean }>({ key: "points", up: false });
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [all, setAll] = useState(false);
@@ -43,8 +45,8 @@ function Weekly({ position }: { position: string }) {
   const f = FORMAT_INDEX[format];
   const list = data.rows.filter((r) => (position === "Flex" ? FLEX.includes(r.position) : r.position === position));
   const simple = position === "K" || position === "DST"; // no change or touchdown chance is worked out for these
-  const ranked = list.filter((r) => r.status !== "Out").sort((a, b) => b.points[f] - a.points[f])
-    .map((r, i) => ({ r, rank: i + 1, points: r.points[f], change: change(r, data.before, f), td: r.td ?? null }));
+  const ranked = list.filter((r) => r.status !== "Out").map((r) => { const now = live.of(r.id, r.team); return { r, now, points: expected(now, f, r.id, r.points[f]) }; }).sort((a, b) => b.points - a.points)
+    .map(({ r, ...row }, i) => ({ r, ...row, rank: i + 1, change: change(r, data.before, f), td: r.td ?? null }));
   const key = simple ? "points" : sort.key;
   const rows = [...ranked].sort((a, b) => {
     if (a[key] === null || b[key] === null) return Number(a[key] === null) - Number(b[key] === null); // missing values always last
@@ -67,16 +69,16 @@ function Weekly({ position }: { position: string }) {
             ))}
           </div>
           <ol>
-            {(all ? rows : rows.slice(0, LIMIT)).map(({ r, rank, ...row }) => {
+            {(all ? rows : rows.slice(0, LIMIT)).map(({ r, rank, now, ...row }) => {
               const open = opened[r.id] ?? rank === 1;
               return (
                 <li key={r.id} className="border-t border-line">
                   <div className="rank">
                     <span className="font-semibold text-muted">{rank}</span>
                     <Team team={r.team} large />
-                    <Who id={r.id} name={r.name}>{r.position} {r.home < 0 ? "at" : "vs"} {r.opp}{r.status && <strong className="font-semibold text-warn">, {r.status}</strong>}</Who>
-                    <Strip points={row.points} low={r.low[f]} high={r.high[f]} />
-                    <span className="number text-right"><span className="sr-only">Projected </span>{row.points.toFixed(1)}</span>
+                    <Who id={r.id} name={r.name}>{r.position} {r.home < 0 ? "at" : "vs"} {r.opp}<Clock now={now} />{r.status && <strong className="font-semibold text-warn">, {r.status}</strong>}</Who>
+                    <Strip {...outlook(now, f, r.id, { points: r.points[f], low: r.low[f], high: r.high[f] })} real={now?.points?.[f]} />
+                    <span className="text-right">{!now?.points && <span className="sr-only">Projected </span>}<Score now={now} id={r.id} points={r.points[f]} f={f} /></span>
                     {simple ? <><span className="moved" /><span className="td" /></> : (
                       <>
                         <span className="moved text-right"><span className="sr-only">Change </span><Delta value={row.change} /></span>
@@ -100,9 +102,10 @@ function Weekly({ position }: { position: string }) {
           {!all && rows.length > LIMIT && <button className="control my-2" onClick={() => setAll(true)}>Show all {rows.length}</button>}
         </section>
       )}
+      <LiveNote live={live} />
       {out.length > 0 && <p className="text-sm"><strong>Out, so not rated:</strong> {out.map((r) => `${r.name} (${r.team})`).join(", ")}.</p>}
       <p className="max-w-[80ch] text-sm text-muted">
-        Every number is an Estimate from past games, betting lines, player props and official reports. The bar covers the middle 6 in 10 results from past seasons.
+        {Object.keys(live.games).length > 0 && "Ranked by final points for players who are done and by projected final points for everyone else. "}Every projection is an Estimate from past games, betting lines, player props and official reports. The bar covers the middle 6 in 10 results from past seasons.
         Change compares with week {data.before.week ?? "not available"}. The + and − figures are points in half PPR against a typical regular at the position.
         {!simple && ` TD chance is for a ${position === "QB" ? "rushing" : "rushing or receiving"} touchdown and is not a sportsbook’s number.`} <Link className="link" href="/status#tests">How it tested</Link>
       </p>

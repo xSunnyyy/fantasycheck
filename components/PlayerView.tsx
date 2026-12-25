@@ -6,13 +6,14 @@ import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, getJson, loadPlayer, useFormat, useLoad, usePlayers, type PlayerData } from "@/lib/client";
 import { callers, people, staff, useCoaches } from "@/lib/coaches";
 import { change, percent, propLines, useRatings } from "@/lib/ratings";
+import { useLive } from "@/lib/live";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { formatDay, type Index, type Row, type Trades } from "@/lib/types";
 import { Names } from "./CoachesView";
 import Ahead from "./Ahead";
 import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import { RelatedNews } from "./News";
-import { Delta, Field } from "./Projection";
+import { Clock, Delta, Field, LiveNote } from "./Projection";
 import { Reasons } from "./RankingsView";
 import SortableTable, { type Column } from "./SortableTable";
 import Team from "./Team";
@@ -147,24 +148,26 @@ function Timeline({ data, season }: { data: PlayerData; season: number }) {
 function WeekRating({ id }: { id: string }) {
   const { data, failed } = useRatings();
   const [format] = useFormat();
+  const rating = data?.rows.find((r) => r.id === id);
+  const live = useLive(rating ? [rating.team] : []);
   if (!data) return failed ? <p role="alert">This week’s rating didn’t load.</p> : null;
   const f = FORMAT_INDEX[format];
-  const rating = data.rows.find((r) => r.id === id);
   if (!rating && data.unrated_out?.includes(id)) return <p>Week {data.week}: <strong className="text-warn">Out</strong>, so not rated.</p>;
   if (!rating) return <p className="text-sm text-muted">No week {data.week} rating: only expected regulars on teams that play this week are rated.</p>;
   const better = data.rows.filter((r) => r.position === rating.position && r.status !== "Out" && r.points[f] > rating.points[f]).length;
-  const moved = change(rating, data.before, f);
+  const moved = change(rating, data.before, f), now = live.of(id, rating.team);
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h2>Week {data.week} rating, {rating.home < 0 ? "at" : "vs"} {rating.opp}</h2>
-      {rating.status === "Out" ? <p><strong className="text-warn">Out</strong>, so not rated.</p> : (
+      {rating.status === "Out" && !now?.listed ? <p><strong className="text-warn">Out</strong>, so not rated.</p> : (
         <>
-        <Field title={`${rating.points[f].toFixed(1)} projected`} note={`${FORMATS[format]} points, Estimate. The bar shows the likely range and the pylon marks the projection.`} rows={[{
-          key: id, id, name: rating.name, team: rating.team, points: rating.points[f], low: rating.low[f], high: rating.high[f], detail: rating.status ?? `${rating.position} ${rating.home < 0 ? "at" : "vs"} ${rating.opp}`,
+        <Field f={f} title={!now?.points ? `${rating.points[f].toFixed(1)} projected` : now.missed ? "Didn’t play" : `${now.points[f].toFixed(1)} points ${now.state === "live" ? "so far" : "scored"}`} note={`${FORMATS[format]} points, Estimate. The bar shows the likely range and the pylon marks the projection.`} rows={[{
+          key: id, id, name: rating.name, team: rating.team, points: rating.points[f], low: rating.low[f], high: rating.high[f], now, detail: <>{rating.status ?? `${rating.position} ${rating.home < 0 ? "at" : "vs"} ${rating.opp}`}<Clock now={now} /></>,
         }]} />
         <div className="panel grid gap-5 p-5">
           <dl className="flex flex-wrap gap-x-6 gap-y-1 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
-            <div><dt>Rank</dt><dd>{rating.position}{better + 1}</dd></div>
+            {now && <div><dt>Projected before kickoff</dt><dd>{rating.points[f].toFixed(1)}</dd></div>}
+            <div><dt>{now ? "Rank before kickoff" : "Rank"}</dt><dd>{rating.position}{better + 1}</dd></div>
             <div><dt>Since week {data.before.week ?? "before"}</dt><dd>{moved === null ? missing : <Delta value={moved} />}</dd></div>
             {rating.td !== undefined && <div><dt>Chance of a TD{rating.position === "QB" && ", rushing"}</dt><dd>{percent(rating.td)} <span className="pill">Estimate</span></dd></div>}
             {rating.position !== "K" && <div><dt>DraftKings lines</dt><dd>{propLines(rating) ?? missing}</dd></div>}
@@ -172,6 +175,7 @@ function WeekRating({ id }: { id: string }) {
           </dl>
           <Reasons rating={rating} />
         </div>
+        <LiveNote live={live} />
         </>
       )}
       <p className="text-sm text-muted">The range covers the middle 6 in 10 past results. The + and − figures are half-PPR points against a typical regular. <Link className="link" href="/status#tests">How it tested</Link></p>

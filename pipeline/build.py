@@ -206,6 +206,9 @@ def main() -> None:
         inactives.keep_started(this_week, last, now)
         inactive_error, listed = None, None
         espn_ids, team_of = props.espn_ids(frames["players"]), {p: r["team"] for p, r in roster.items()}
+        # The site reads live box scores in the browser and needs these to know who is who.
+        rostered = {p["id"] for p in players if p["team"]}
+        output[DATA / "espn.json"] = {e: g for e, g in sorted(espn_ids.items()) if g in rostered}
         if any(not inactives.started(g, now) for g in this_week["games"]):
             try:
                 listed = inactives.download()

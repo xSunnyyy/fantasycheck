@@ -1,21 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FORMAT_INDEX, FORMATS, getJson, useFormat, useLoad, usePlayers, type Format } from "@/lib/client";
+import { FORMAT_INDEX, FORMATS, useFormat, usePlayers, type Format } from "@/lib/client";
+import { expected, outlook, useLive, type Now } from "@/lib/live";
 import { useNotes } from "@/lib/news";
 import { percent, useRatings, type Rating } from "@/lib/ratings";
 import { bestLineup, byeWeeks, CLOSE, EMPTY, likelyTaken, MOST_TEAMS, NAME_LENGTH, parseLeague, parseTeam, pickups, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
-import { toRows, type Recorded } from "@/lib/types";
 import { AHEAD_HELP, Opponent, useAhead } from "./Ahead";
 import { Head, Loading, Segments, Select } from "./Controls";
 import { NOTE_HELP, NoteList } from "./News";
 import PlayerSearch from "./PlayerSearch";
-import { Field, PlayerLine, Who } from "./Projection";
+import { Clock, Field, LiveNote, PlayerLine, Score, Who } from "./Projection";
 import Team from "./Team";
 
 const KEY = "my-team";
-type Member = Entry & { team: string | null; note: string; rating?: Rating; out: boolean; started: boolean; final: boolean };
+type Member = Entry & { team: string | null; note: string; rating?: Rating; out: boolean; started: boolean; final: boolean; now?: Now; kickoff?: number | null };
 const UNSURE = ["Questionable", "Did not practice"];
 
 const NEW: League & { lost: number } = { version: 2, active: 0, list: [EMPTY], lost: 0 };
@@ -82,7 +82,9 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const [everyone, setEveryone] = useState(false);
   const later = useAhead(format);
   const week = { data: later.week, failed: later.failed };
-  const record = useLoad("record", () => getJson<{ season: number; columns: string[]; rows: never[][] }>("record.json"));
+  // Every team with a player here, in any of the leagues or their opponents.
+  const mine = new Set(league.list.flatMap((t) => [...t.players, ...(t.opponent?.players ?? [])]));
+  const live = useLive([...new Set([...(list.data ?? []).flatMap((p) => (mine.has(p.id) && p.team) || []), ...[...mine].flatMap((id) => (id.startsWith("DST-") ? id.slice(4) : []))])].sort(), true);
   const notes = useNotes().filter((n) => saved.players.includes(n.player_id));
   if (!list.data || !ratings.data || !week.data) return <><Head title="My team" updated={updated} /><Loading failed={list.failed || ratings.failed || week.failed} what="your team" /></>;
 
@@ -102,7 +104,6 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const { rows, absent = [] } = ratings.data;
   const { games, byes, week: now, season } = week.data;
   const when = `${season}-${now}`;
-  const results = new Map(record.data?.season === season ? toRows<Recorded>(record.data.columns, record.data.rows).filter((r) => r.week === now && r.state !== "waiting").map((r) => [r.id, r.actual ?? [0, 0, 0]]) : []);
   const describe = (id: string, f: number): Member => {
     const player = list.data!.find((p) => p.id === id);
     const team = id.startsWith("DST-") ? id.slice(4) : player?.team ?? null;
@@ -114,19 +115,21 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const waiting = rating?.status?.startsWith("Plays if");
     const started = !!game && (game.home_score !== null || (game.time_known && Date.parse(game.kickoff) < Date.now()));
     const out = rating ? rating.status === "Out" : !!ratings.data!.unrated_out?.includes(id);
+    const seen = started ? live.of(id, team) : undefined;
+    const real = seen?.points && (seen.listed || !out) ? seen : undefined;
     const state = !player && !id.startsWith("DST-") ? "No longer in the data" : !team ? "Not on a roster" : !game ? (bye === now ? "On bye" : "No game this week")
       : out ? "Out" : !rating ? (player?.status && player.status !== "ACT" && ROSTER_STATUS[player.status]) || "Not rated: not an expected regular" : rating.status ?? "";
     return {
-      out, started, final: started && results.has(id), id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
+      out, started, now: real, final: real?.state === "final", id, name: player?.name ?? (id.startsWith("DST-") ? `${team} defense` : id), position, team, rating, bye,
       points: !game || !rating || rating.status === "Out" || waiting ? null : rating.points[f],
-      note: [state, started && (results.has(id) ? "Final" : "game has started")].filter(Boolean).join(", "),
+      note: [real?.listed && !rating ? "" : state, started && !real && "game has started"].filter(Boolean).join(", "),
     };
   };
   /** One team's week: its lineup, its opponent and its chance to win. */
   const plan = (t: Saved) => {
     const f = FORMAT_INDEX[t.scoring ?? shared];
-    /** Real points once the stats are published, the projection until then. */
-    const settle = (m: Member): Member => (m.final ? { ...m, points: results.get(m.id)![f] } : m);
+    /** Real points once he is done, and until then the projection, updated while he plays. `kickoff` keeps the original. */
+    const settle = (m: Member): Member => ({ ...m, kickoff: m.points, points: m.now ? expected(m.now, f, m.id, m.points ?? 0) : m.points });
     const projected = t.players.map((id) => describe(id, f));
     // A started player stays where he was. The first time this page sees that, it assumes he was where the best lineup had him.
     const kept = t.locks?.when === when ? t.locks : { when, in: [], out: [] };
@@ -140,15 +143,20 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const facing = t.opponent?.when === when ? t.opponent : { when, players: [] };
     const theirs = facing.players.map((id) => settle(describe(id, f)));
     const size = Object.values(t.slots).reduce((a, b) => a + b, 0);
-    const side = (list: Member[]) => list.map((m) => ({ points: m.points ?? 0, ...(m.final || m.points === null ? {} : { low: m.rating!.low[f], high: m.rating!.high[f] }) }));
+    const side = (list: Member[]) => list.map((m) => {
+      if (m.final || m.points === null || !m.rating || m.kickoff == null) return { points: m.points ?? 0 };
+      const { low, high } = outlook(m.now, f, m.id, { points: m.kickoff, low: m.rating.low[f], high: m.rating.high[f] });
+      return { points: m.points, low, high };
+    });
+    const sofar = (list: Member[]) => (list.some((m) => m.now) ? list.reduce((n, m) => n + (m.now?.points![f] ?? 0), 0) : undefined);
     const ours = starters.flatMap((s) => (s.player ? [s.player] : []));
     const settled = [...ours, ...theirs].every((m) => m.final || m.points === null);
     const chance = swing && members.length && theirs.length === size ? winChance(side(ours), side(theirs), swing) : null;
-    return { projected, members, locks, starters, bench, total, facing, theirs, size, settled, odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
+    return { projected, members, locks, starters, bench, total, facing, theirs, size, settled, done: ours.length > 0 && ours.every((m) => m.final || m.points === null) && ours.some((m) => m.final), scored: sofar(ours), against: sofar(theirs), odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
   };
   const swing = ratings.data.swing;
   const plans = league.list.map(plan);
-  const { projected, members, locks, starters, bench, total, facing, theirs, size, settled, odds } = plans[league.active];
+  const { projected, members, locks, starters, bench, total, facing, theirs, size, settled, done, scored, against, odds } = plans[league.active];
   const face = (players: string[], done: string) => change({ ...saved, opponent: { ...facing, players } }, done);
   const move = (m: Member) => change({ ...saved, locks: { when, in: m.locked === "in" ? locks.in.filter((p) => p !== m.id) : [...locks.in, m.id], out: m.locked === "in" ? [...locks.out, m.id] : locks.out.filter((p) => p !== m.id) } }, "");
   // Everyone who is out or might be: who takes his spot here, and who takes his job on his own team.
@@ -197,8 +205,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const detail = (m: Member, extra?: string, slot?: string) => {
     const note = m.out ? m.note.replace(/^Out(, )?/, "") : m.note; // the bench already tags him Out
     const notes = [extra, ...promoted(m.id), note && note[0].toUpperCase() + note.slice(1)].filter(Boolean);
-    return <>{[slot !== m.position && m.position, m.rating && `${m.rating.home < 0 ? "at" : "vs"} ${m.rating.opp}`].filter(Boolean).join(" ")}{notes.map((t) => <span key={t} className="block font-semibold text-warn">{t}</span>)}
-      {m.locked && <button className="link min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
+    return <>{[slot !== m.position && m.position, m.rating && `${m.rating.home < 0 ? "at" : "vs"} ${m.rating.opp}`].filter(Boolean).join(" ")}<Clock now={m.now} />{notes.map((t) => <span key={t} className="block font-semibold text-warn">{t}</span>)}
+      {m.locked && <button className="link block min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
   };
   const upcoming = Object.values(byes).some((w) => w >= now);
   const manage = (
@@ -264,7 +272,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               <button key={i} aria-current={i === league.active ? "true" : undefined} onClick={() => open(i)} className={`team-tab grid min-w-0 cursor-pointer content-start gap-0.5 rounded-[20px] px-4 py-3 text-left ${i === league.active ? "on" : "card"}`}>
                 <span className="font-bold [overflow-wrap:anywhere]">{teamName(league.list[i], i)}</span>
                 <span className="text-[13px] [overflow-wrap:anywhere]">{!p.members.length ? "No players yet" : p.odds !== null ? `${percent(p.odds)} to win${rival ? ` vs ${rival}` : ""}` : rival ? `vs ${rival}` : "No opponent yet"}</span>
-                {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.theirs.length === p.size && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} projected</span>}
+                {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.theirs.length === p.size && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} {p.done ? "final" : "projected"}</span>}
               </button>
             );
           })}
@@ -275,15 +283,16 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
       {members.length === 0 ? <><p>No players yet. Search for one below to start.</p>{manage}</> : (
         <>
           <div className="grid gap-3">
-            <Field title={several ? `${title}, week ${now}` : `Week ${now} lineup`} total={total} rows={starters.map((s, i) => ({
+            <Field title={several ? `${title}, week ${now}` : `Week ${now} lineup`} f={f} total={total} sofar={scored} done={done} rows={starters.map((s, i) => ({
               key: `${s.slot}${i}`, slot: SLOTS[s.slot].label.split(" (")[0], id: s.player?.id, name: s.player?.name, team: s.player?.team,
               detail: s.player ? detail(s.player, s.close ? `Close call with ${s.close.name} (${s.close.points!.toFixed(1)})` : undefined, s.slot) : "Empty: no one can fill this",
-              points: s.player?.points ?? null, ...(s.player?.final ? {} : { low: s.player?.rating?.low[f], high: s.player?.rating?.high[f] }),
+              points: s.player?.kickoff ?? null, low: s.player?.rating?.low[f], high: s.player?.rating?.high[f], now: s.player?.now,
             }))} />
             <p className="max-w-[80ch] text-sm text-muted">
               Your highest projected lineup. A typical miss is 4 to 6 points a player, so anyone within {CLOSE} points is marked as a close call.
-              {" "}Once a game starts, its players stay where this page had them, so correct any it has wrong. Real points replace the projection when the stats are published, usually the next morning. <Link className="link" href="/status#tests">How the ratings tested</Link>
+              {" "}Once a game starts, its players stay where this page had them, so correct any it has wrong. <Link className="link" href="/status#tests">How the ratings tested</Link>
             </p>
+            <LiveNote live={live} />
           </div>
           <div className={`grid grid-cols-[minmax(0,1fr)] gap-7 ${bench.length ? "min-[960px]:grid-cols-2" : ""}`}>
             {bench.length > 0 && (
@@ -292,7 +301,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 <ul className="mt-1 grid flex-1">
                   {bench.map((m) => (
                     <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={detail(m)}>
-                      {m.points !== null ? <span className="text-right"><span className="number block">{m.points.toFixed(1)}</span><span className="text-xs text-muted">{m.final ? "scored" : `${m.rating!.low[f].toFixed(1)} to ${m.rating!.high[f].toFixed(1)}`}</span></span>
+                      {m.now ? <Score now={m.now} id={m.id} points={m.kickoff ?? null} f={f} />
+                        : m.points !== null ? <span className="text-right"><span className="number block">{m.points.toFixed(1)}</span><span className="text-xs text-muted">{m.rating!.low[f].toFixed(1)} to {m.rating!.high[f].toFixed(1)}</span></span>
                         : m.out ? <span className="pill down">Out</span> : <span className="text-xs text-muted">Not available</span>}
                     </PlayerLine>
                   ))}
@@ -305,7 +315,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 <div className="grid gap-2">
                   <p><strong className="text-[clamp(2.2rem,6vw,3rem)] leading-none font-[750] tracking-[-.04em] [font-stretch:125%]">{percent(odds)}</strong> chance to win{!settled && <> <span className="pill">Estimate</span></>}</p>
                   <span aria-hidden className="block h-3 overflow-hidden rounded-md bg-band"><span className="block h-full rounded-md bg-[var(--spruce)]" style={{ width: percent(odds) }} /></span>
-                  <p>You {total.toFixed(1)}, them {theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}{settled ? "" : " projected"}.</p>
+                  <p>You {total.toFixed(1)}, them {theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}{settled ? "" : " projected"}.{!settled && (scored ?? against) !== undefined && ` So far: you ${(scored ?? 0).toFixed(1)}, them ${(against ?? 0).toFixed(1)}.`}</p>
                 </div>
               )}
               {!swing ? <p>The chance to win isn’t shown, because it did not test well enough.</p> : theirs.length !== size && (
@@ -323,14 +333,14 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               {theirs.length > 0 && (
                 <ul>
                   {theirs.map((m) => (
-                    <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={[m.position, m.note].filter(Boolean).join(", ")}>
-                      <span className="number">{m.points?.toFixed(1) ?? "0.0"}</span>
+                    <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={<>{m.position}<Clock now={m.now} />{m.note && `, ${m.note}`}</>}>
+                      <Score now={m.now} id={m.id} points={m.now ? m.kickoff ?? null : m.points ?? 0} f={f} />
                       <button className="control" aria-label={`Remove ${m.name} from your opponent`} onClick={() => face(theirs.filter((p) => p.id !== m.id).map((p) => p.id), `Removed ${m.name} from your opponent.`)}>Remove</button>
                     </PlayerLine>
                   ))}
                 </ul>
               )}
-              <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. Their lineup clears each week. <Link className="link" href="/status#tests">How it tested</Link></p>
+              <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. While games are on, it uses points so far and the time left, which hasn’t been tested the way the kickoff number has. Their lineup clears each week. <Link className="link" href="/status#tests">How it tested</Link></p>
             </section>
           </div>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">

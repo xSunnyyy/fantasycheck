@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FORMAT_INDEX, FORMATS, loadPlayer, useFormat, useLoad, usePlayers } from "@/lib/client";
+import { outlook, useLive } from "@/lib/live";
 import { percent, propLines, useRatings } from "@/lib/ratings";
 import { regular, statColumns, summarize } from "@/lib/stats";
 import { ROSTER_STATUS } from "@/lib/teams";
 import type { Index, Player } from "@/lib/types";
 import { Head, Loading, ScoringToggle, Select } from "./Controls";
 import PlayerSearch from "./PlayerSearch";
-import { Field } from "./Projection";
+import { Clock, Field, LiveNote } from "./Projection";
 import Team from "./Team";
 
 const MAX = 4;
@@ -29,6 +30,7 @@ export default function CompareView({ index, updated }: { index: Index; updated:
   const { data, failed } = useLoad(players.length ? players.map((p) => p.id).join() : null, () => Promise.all(players.map((p) => loadPlayer(p, index.season))));
   const [format] = useFormat();
   const ratings = useRatings();
+  const live = useLive(players.flatMap((p) => p.team ?? []));
   const [chosen, setChosen] = useState(String(index.season));
   const [mode, setMode] = useState("average");
   const go = (next: string[]) => router.replace(`/compare${next.length ? `?ids=${next.join(",")}` : ""}`);
@@ -79,6 +81,7 @@ export default function CompareView({ index, updated }: { index: Index; updated:
   const f = FORMAT_INDEX[format];
   const week = players.map((p) => ratings.data?.rows.find((r) => r.id === p.id));
   const rated = week.map((r) => (r && r.status !== "Out" ? r : undefined)); // an Out player has no projection
+  const real = players.map((p, i) => { const now = live.of(p.id, week[i]?.team ?? p.team); return now?.points && (now.listed || now.missed || rated[i]) ? now : undefined; });
   const status = players.map(({ id, status }, i) => (
     week[i] ? week[i].status ?? "No injury report" : ratings.data?.unrated_out?.includes(id) ? "Out" : (status && status !== "ACT" && ROSTER_STATUS[status]) || "Not rated this week"
   ));
@@ -106,9 +109,9 @@ export default function CompareView({ index, updated }: { index: Index; updated:
             <ScoringToggle />
           </div>
           {rated.some(Boolean) && (
-            <Field title={`${ratings.data ? `Week ${ratings.data.week}` : "This week’s"} projection, ${FORMATS[format]}`} rows={players.map((p, i) => ({
-              key: p.id, id: p.id, name: p.name, team: p.team, points: rated[i]?.points[f] ?? null, low: rated[i]?.low[f], high: rated[i]?.high[f],
-              detail: week[i] ? `${p.position} ${week[i].home < 0 ? "at" : "vs"} ${week[i].opp}${week[i].status ? `, ${week[i].status}` : ""}` : `${p.position}, not rated this week`,
+            <Field f={f} title={`${ratings.data ? `Week ${ratings.data.week}` : "This week’s"} projection, ${FORMATS[format]}`} rows={players.map((p, i) => ({
+              key: p.id, id: p.id, name: p.name, team: p.team, points: rated[i]?.points[f] ?? null, low: rated[i]?.low[f], high: rated[i]?.high[f], now: real[i],
+              detail: week[i] ? <>{p.position} {week[i].home < 0 ? "at" : "vs"} {week[i].opp}<Clock now={real[i]} />{week[i].status && `, ${week[i].status}`}</> : `${p.position}, not rated this week`,
             }))} />
           )}
           <div className="versus panel" style={{ "--players": players.length } as React.CSSProperties} tabIndex={0} role="region" aria-label="Side by side">
@@ -127,7 +130,8 @@ export default function CompareView({ index, updated }: { index: Index; updated:
                 </tr>
               </thead>
               {group(ratings.data ? `Week ${ratings.data.week} (Estimate)` : "This week (Estimate)", !ratings.data ? <tr><td colSpan={players.length + 1}><Loading failed={ratings.failed} what="projections" /></td></tr> : <>
-                {numbers(`Projected ${FORMATS[format]} points`, rated.map((r) => r?.points[f]), (v) => v.toFixed(1))}
+                {real.some(Boolean) && numbers(`${FORMATS[format]} points scored`, real.map((n) => (n?.missed ? null : n?.points![f])), (v) => v.toFixed(1), { missing: <span className="text-[15px] text-muted">Not yet</span>, under: (i) => (real[i]!.state === "live" ? `Live, ${real[i]!.clock}` : "Final") })}
+                {numbers(`Projected ${FORMATS[format]} points`, rated.map((r, i) => r && outlook(real[i], f, r.id, { points: r.points[f], low: 0, high: 0 }).points), (v) => v.toFixed(1))}
                 {numbers("Touchdown chance", rated.map((r) => r?.td), percent, { note: "Rushing or receiving" })}
                 {line("DraftKings lines", rated.map((r) => propLines(r)?.split(", ").map((l) => <span key={l} className="block text-[15px]">{l}</span>) ?? unavailable))}
                 {line("Status", status.map((s) => <span key={s} className="text-[15px]">{s}</span>))}
@@ -141,6 +145,7 @@ export default function CompareView({ index, updated }: { index: Index; updated:
               }))}
             </table>
           </div>
+          <LiveNote live={live} />
           <p className="text-sm text-muted">Projections use past games, betting lines, player props, weather and official reports. The range covers the middle 6 in 10 past results. <Link className="link" href="/status#tests">How it tested</Link></p>
         </>
       )}

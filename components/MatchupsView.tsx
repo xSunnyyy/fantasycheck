@@ -4,11 +4,13 @@ import { useSearchParams } from "next/navigation";
 import { FORMAT_INDEX, getJson, useFormat, useLoad } from "@/lib/client";
 import { DEFENSE, formatMetric, OFFENSE, type Metric } from "@/lib/metrics";
 import { changeNote, useCoaches } from "@/lib/coaches";
+import { useLive, type Live } from "@/lib/live";
 import { useRatings, type Rating } from "@/lib/ratings";
 import { rankAllowed, rankMetric } from "@/lib/ranks";
 import { formatForecast, formatKickoff, formatSpread, formatTime, type Game, type Index, type Injury, type MatchupPlayer, type TeamSeason, type Week } from "@/lib/types";
 import { Head, Loading, ScoringToggle } from "./Controls";
 import Sides from "./Game";
+import { LiveNote, Score } from "./Projection";
 import Team from "./Team";
 
 const SMALL = 5;
@@ -22,8 +24,8 @@ const Heads = ({ labels }: { labels: string[] }) => (
   <thead><tr>{labels.map((l, i) => <th key={l} scope="col" className={`px-2.5 py-2 ${i ? "text-right" : "text-left"}`}>{l}</th>)}</tr></thead>
 );
 
-function Players({ team, opponent, players, season, injuries, ratings }: {
-  team: string; opponent: string; players: MatchupPlayer[]; season: TeamSeason[]; injuries: Injury[]; ratings: Rating[] | null;
+function Players({ team, opponent, players, season, injuries, ratings, live }: {
+  team: string; opponent: string; players: MatchupPlayer[]; season: TeamSeason[]; injuries: Injury[]; ratings: Rating[] | null; live: Live;
 }) {
   const [format] = useFormat();
   const f = FORMAT_INDEX[format];
@@ -33,16 +35,17 @@ function Players({ team, opponent, players, season, injuries, ratings }: {
       <h2><Team team={team} /> players against <Team team={opponent} /></h2>
       <div className="overflow-x-auto panel" tabIndex={0} role="region" aria-label={`${team} players`}>
         <table className="w-full text-sm">
-          <Heads labels={["Player", "Projected", "Status", "Per game", "Last 4", "Snap %", "Tgt share", `${opponent} allows to position`, `History vs ${opponent}`]} />
+          <Heads labels={["Player", live.of("", team) ? "Points" : "Projected", "Status", "Per game", "Last 4", "Snap %", "Tgt share", `${opponent} allows to position`, `History vs ${opponent}`]} />
           <tbody>
             {players.map((p) => {
               const allowed = rankAllowed(p.position === "FB" ? "RB" : p.position, f, opponent, season);
               const rating = ratings?.find((r) => r.id === p.id);
               const injury = injuries.find((i) => i.id === p.id);
+              const out = (rating ?? injury)?.status === "Out", now = live.of(p.id, team);
               return (
                 <tr key={p.id}>
                   <th scope="row" className={`${cell} text-left`}><Link className="link" href={`/player?id=${p.id}`}>{p.name}</Link> <span className="font-normal">{p.position}</span></th>
-                  <td className={`${cell} text-right`}>{!ratings ? "Loading…" : (rating ?? injury)?.status === "Out" ? "Out" : !rating ? "Not rated" : <strong>{rating.points[f].toFixed(1)}</strong>}</td>
+                  <td className={`${cell} text-right`}>{now?.points && (now.listed || !out) ? <Score now={now} id={p.id} points={out ? null : rating?.points[f] ?? null} f={f} /> : !ratings ? "Loading…" : out ? "Out" : !rating ? "Not rated" : <strong>{rating.points[f].toFixed(1)}</strong>}</td>
                   <td className={`${cell} text-right`}>{injury?.status === "Active" ? "Active" : injury ? <strong className="text-warn">{injury.status ?? injury.practice}</strong> : "No report"}</td>
                   <td className={`${cell} text-right`}>{points(p.avg)}{p.games > 0 && p.games < SMALL && ` (${p.games} games)`}</td>
                   <td className={`${cell} text-right`}>{points(p.last4)}</td>
@@ -97,15 +100,17 @@ export default function MatchupsView({ index, updated }: { index: Index; updated
   ]));
   const coaches = useCoaches().data;
   const rated = useRatings();
+  const game = data && (data[0].games.find((g) => g.id === wanted) ?? data[0].games[0]);
+  const live = useLive(game ? [game.home, game.away] : []);
   if (!data) return <><Head title="Matchups" updated={updated} /><Loading failed={failed} what="matchups" /></>;
   const [week, now, before] = data;
-  const game = week.games.find((g) => g.id === wanted) ?? week.games[0];
   if (!game) return <><Head title="Matchups" updated={updated} /><p>No games are scheduled yet.</p></>;
   const current = rated.data?.week === week.week && rated.data.season === week.season;
   const ratings = rated.data ? (current ? rated.data.rows : []) : rated.failed ? [] : null;
+  const on = live.games[game.id];
   const reports = [game.away, game.home].map((team) => ({ team, list: week.injuries[team] ?? [] }));
   const facts: [string, string][] = [
-    ["Kickoff", game.home_score !== null ? `Final: ${game.away} ${game.away_score}, ${game.home} ${game.home_score}` : formatKickoff(game)],
+    [on?.state === "live" ? "Live" : "Kickoff", on ? `${on.state === "live" ? on.clock : "Final"}: ${game.away} ${on.away}, ${game.home} ${on.home}` : formatKickoff(game)],
     ["Spread", formatSpread(game)], ["Total", game.total === null ? "Not available" : String(game.total)],
     ["Implied points", game.home_implied === null ? "Not available" : `${game.away} ${game.away_implied}, ${game.home} ${game.home_implied}`],
     ["Stadium", `${game.stadium ?? "Not available"}${game.neutral ? " (neutral site)" : ""}`],
@@ -127,7 +132,7 @@ export default function MatchupsView({ index, updated }: { index: Index; updated
         ))}
       </nav>
       <div className="panel grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-5 p-5 md:grid-cols-[340px_minmax(0,1fr)]">
-      <div className="grid gap-2.5"><Sides game={game} />{game.home_implied !== null && <p className="text-[13px] text-muted">{game.home_score === null ? "Points betting lines expect." : "Final score. The mark is what betting lines expected."}</p>}</div>
+      <div className="grid gap-2.5"><Sides game={game} now={on} />{game.home_implied !== null && <p className="text-[13px] text-muted">{!on ? "Points betting lines expect." : `${on.state === "live" ? "Score so far" : "Final score"}. The mark is what betting lines expected.`}</p>}</div>
       <dl className="flex flex-wrap gap-x-7 gap-y-2 [&_dt]:text-sm [&_dt]:text-muted [&_dd]:font-semibold">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
@@ -137,8 +142,9 @@ export default function MatchupsView({ index, updated }: { index: Index; updated
         Main players come from the latest depth chart. Projected points are this site’s Estimate for this week, the same as in <Link className="link" href="/rankings">Rankings</Link>. Only expected regulars are rated. For points allowed, rank 1 gives up the most and is the easiest matchup. History against an opponent
         covers 2016 onward and includes playoffs. Fewer than {SMALL} games says very little.
       </p>
-      <Players team={game.away} opponent={game.home} players={game.away_players} season={now} injuries={week.injuries[game.away] ?? []} ratings={ratings} />
-      <Players team={game.home} opponent={game.away} players={game.home_players} season={now} injuries={week.injuries[game.home] ?? []} ratings={ratings} />
+      <LiveNote live={live} />
+      <Players live={live} team={game.away} opponent={game.home} players={game.away_players} season={now} injuries={week.injuries[game.away] ?? []} ratings={ratings} />
+      <Players live={live} team={game.home} opponent={game.away} players={game.home_players} season={now} injuries={week.injuries[game.home] ?? []} ratings={ratings} />
       <p className="max-w-[80ch] text-sm text-muted">
         For tendencies, rank 1 is the highest value. Rows marked Estimate use {index.season - 1} numbers, because personnel, coverage and pressure data is
         published after a season ends. {coaches && `${changeNote(coaches.list, index.season, game.away)} ${changeNote(coaches.list, index.season, game.home)}`}

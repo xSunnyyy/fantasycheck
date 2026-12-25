@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Head } from "@/components/Controls";
-import Sides from "@/components/Game";
+import { GameCards, Movers } from "@/components/Live";
 import { NewsList } from "@/components/News";
-import { Delta, PlayerLine } from "@/components/Projection";
+import { PlayerLine } from "@/components/Projection";
 import Updated from "@/components/Updated";
 import { getNews, getPlayers, getRatings, getWeek } from "@/lib/data";
 import { change } from "@/lib/ratings";
-import { eastern, formatSpread, type Game } from "@/lib/types";
+import { eastern, type Game } from "@/lib/types";
 
 const FANTASY = ["QB", "RB", "FB", "WR", "TE", "K"];
 const weekday = eastern({ weekday: "long" }), date = eastern({ month: "short", day: "numeric" }), short = eastern({ weekday: "short" }), time = eastern({ hour: "numeric", minute: "2-digit" });
@@ -42,22 +42,10 @@ export default function Home() {
           {byDay(games).map(({ list, title, dates, mixed }) => (
             <section key={title} className="grid gap-3">
               <h2>{title} <span className="ml-1 text-sm font-normal tracking-normal text-muted">{dates}</span></h2>
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
-                {list.map((g) => (
-                  <li key={g.id}>
-                    <Link href={`/matchups?game=${g.id}`} className="card grid gap-2 px-4 pt-4 pb-3 hover:outline-2 hover:outline-[var(--range)]">
-                      <Sides game={g} />
-                      <span className="mt-1 flex flex-wrap justify-between gap-x-2 text-[13px] text-muted">
-                        <span>{g.home_score !== null ? "Final" : `${mixed ? `${short(g.kickoff)} ` : ""}${g.time_known ? time(g.kickoff) : "time not set"}`}</span>
-                        <span>{g.spread === null ? "Spread not available" : formatSpread(g)}</span><span>{g.total === null ? "Total not available" : `Total ${g.total}`}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <GameCards games={list.map((g) => ({ ...g, home_players: [], away_players: [], when: `${mixed ? `${short(g.kickoff)} ` : ""}${g.time_known ? time(g.kickoff) : "time not set"}` }))} />
             </section>
           ))}
-          <p className="text-sm text-muted">Bars show the points betting lines expect from each team. After a game, they show the final score, with a mark at the expected points. Times are Eastern.</p>
+          <p className="text-sm text-muted">Bars show the points betting lines expect from each team. Once a game starts, they show the score, with a mark at the expected points. Live scores come from ESPN. Times are Eastern.</p>
           <section className="grid gap-2">
             <h2>Player news</h2>
             <NewsList items={latest} players={getPlayers(new Set(latest.flatMap((i) => i.players)))} limit={8} />
@@ -67,15 +55,9 @@ export default function Home() {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <section className="panel p-5">
             <h2>Biggest changes</h2>
-            <p className="mt-1 text-[13px] text-muted">Projected half-PPR points (Estimate) and the change since week {ratings.before.week ?? "before"}.</p>
+            <p className="mt-1 text-[13px] text-muted">Projected half-PPR points (Estimate) and the change since week {ratings.before.week ?? "before"}. Once a game starts, real points come first.</p>
             {movers.length === 0 ? <p className="mt-2">No rating has moved by a point or more.</p> : (
-              <ul className="mt-1">
-                {movers.map((r) => (
-                  <PlayerLine key={r.id} team={r.team} id={r.id} name={r.name} detail={`${r.position} ${r.home < 0 ? "at" : "vs"} ${r.opp}`}>
-                    <span className="number">{r.points[1].toFixed(1)}</span><Delta value={r.move} />
-                  </PlayerLine>
-                ))}
-              </ul>
+              <Movers rows={movers.map(({ id, name, position, team, opp, home, points, move }) => ({ id, name, position, team, opp, home, points, move }))} />
             )}
             <Link className="link text-sm" href="/rankings">All rankings</Link>
           </section>
