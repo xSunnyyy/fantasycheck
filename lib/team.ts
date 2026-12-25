@@ -2,7 +2,11 @@
 export type Slot = "QB" | "RB" | "WR" | "TE" | "FLEX" | "SFLEX" | "K" | "DST";
 /** Locks and the opponent belong to one week, named by `when` ("2026-16"), and are ignored after it. */
 export type Locks = { when: string; in: string[]; out: string[] };
-export type Saved = { version: 1; teams: number; slots: Record<Slot, number>; players: string[]; taken?: string[]; locks?: Locks; opponent?: { when: string; players: string[] } };
+export type Scoring = "std" | "half" | "ppr";
+/** One fantasy team. `teams` is how many teams its league has. */
+export type Saved = { version: 1; name?: string; scoring?: Scoring; teams: number; slots: Record<Slot, number>; players: string[]; taken?: string[]; locks?: Locks; opponent?: { when: string; players: string[]; name?: string } };
+/** Everything this browser stores: one team per league. */
+export type League = { version: 2; active: number; list: Saved[] };
 /** `points` is null when the player cannot or should not be started this week. `locked` is set once his game starts. */
 export type Entry = { id: string; name: string; position: string; points: number | null; bye: number | null; locked?: "in" | "out" };
 
@@ -14,6 +18,8 @@ export const SLOTS: Record<Slot, { label: string; takes: string[]; most: number 
 export const EMPTY: Saved = { version: 1, teams: 12, slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SFLEX: 0, K: 1, DST: 1 }, players: [] };
 const MOST_PLAYERS = 60;
 const MOST_TAKEN = 600;
+export const MOST_TEAMS = 5;
+export const NAME_LENGTH = 30;
 /** Two players this close are a coin flip: a typical miss is four to six points. */
 export const CLOSE = 1.5;
 
@@ -32,16 +38,29 @@ export function parseTeam(text: string): Saved {
   const slots = t.slots;
   if (!whole(t.teams, 4, 20) || !(Object.keys(SLOTS) as Slot[]).every((s) => whole(slots[s], 0, SLOTS[s].most))) throw new Error("The file’s league settings are out of range, so nothing was changed.");
   // These are extras, so a damaged one is dropped rather than losing the team.
-  const { taken, locks, opponent } = t;
+  const { taken, locks, opponent, scoring } = t;
+  const name = (n: unknown) => (typeof n === "string" && n ? { name: n.slice(0, NAME_LENGTH) } : {});
   const week = (when: unknown) => typeof when === "string" && /^\d{4}-\d{1,2}$/.test(when);
   return {
-    version: 1, teams: t.teams!, players: [...new Set(t.players)],
+    version: 1, ...name(t.name), ...(scoring === "std" || scoring === "half" || scoring === "ppr" ? { scoring } : {}), teams: t.teams!, players: [...new Set(t.players)],
     ...(ids(taken, MOST_TAKEN) && taken.length ? { taken: [...new Set(taken)] } : {}),
     ...(locks && week(locks.when) && ids(locks.in, MOST_PLAYERS) && ids(locks.out, MOST_PLAYERS) ? { locks: { when: locks.when, in: locks.in, out: locks.out } } : {}),
-    ...(opponent && week(opponent.when) && ids(opponent.players, MOST_PLAYERS) ? { opponent: { when: opponent.when, players: [...new Set(opponent.players)] } } : {}),
+    ...(opponent && week(opponent.when) && ids(opponent.players, MOST_PLAYERS) ? { opponent: { when: opponent.when, players: [...new Set(opponent.players)], ...name(opponent.name) } } : {}),
     slots: Object.fromEntries((Object.keys(SLOTS) as Slot[]).map((s) => [s, slots[s]])) as Saved["slots"],
   };
 }
+
+/** Reads everything stored. A single team saved before there could be several becomes the first. `lost` counts teams that couldn't be read. */
+export function parseLeague(text: string): League & { lost: number } {
+  const raw = JSON.parse(text) as Partial<League> | null;
+  if (raw?.version !== 2) return { version: 2, active: 0, list: [parseTeam(text)], lost: 0 };
+  if (!Array.isArray(raw.list)) throw new Error("No teams found.");
+  const list = raw.list.slice(0, MOST_TEAMS).flatMap((t) => { try { return [parseTeam(JSON.stringify(t))]; } catch { return []; } });
+  if (!list.length) throw new Error("No teams found.");
+  return { version: 2, active: Number.isInteger(raw.active) && raw.active! >= 0 && raw.active! < list.length ? raw.active! : 0, list, lost: Math.min(raw.list.length, MOST_TEAMS) - list.length };
+}
+
+export const teamName = (t: Saved, at: number) => t.name?.trim() || `Team ${at + 1}`;
 
 export type Start<T> = { slot: Slot; player: T | null; close: T | null };
 

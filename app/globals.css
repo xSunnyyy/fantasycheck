@@ -39,6 +39,7 @@
   .card { background: var(--sheet); border-radius: 20px; }
   .control { min-height: 44px; border-radius: 12px; background: var(--sheet); color: var(--ink); padding: 0 14px; font-size: 15px; font-weight: 550; }
   .panel .control { background: var(--band); }
+  .team-tab:not(.on):hover { background: var(--band); }
   button.control, a.control, select.control { cursor: pointer; }
   select.control { appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23708a8e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
   .control:disabled { color: var(--muted); cursor: not-allowed; }

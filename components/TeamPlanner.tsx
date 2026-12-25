@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FORMAT_INDEX, getJson, useFormat, useLoad, usePlayers } from "@/lib/client";
+import { FORMAT_INDEX, FORMATS, getJson, useFormat, useLoad, usePlayers, type Format } from "@/lib/client";
 import { useNotes } from "@/lib/news";
 import { percent, useRatings, type Rating } from "@/lib/ratings";
-import { bestLineup, byeWeeks, CLOSE, EMPTY, likelyTaken, parseTeam, pickups, SLOTS, strengths, swapIn, winChance, type Entry, type Locks, type Saved, type Slot } from "@/lib/team";
+import { bestLineup, byeWeeks, CLOSE, EMPTY, likelyTaken, MOST_TEAMS, NAME_LENGTH, parseLeague, parseTeam, pickups, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
 import { toRows, type Recorded } from "@/lib/types";
 import { AHEAD_HELP, Opponent, useAhead } from "./Ahead";
-import { Head, Loading, ScoringToggle, Select } from "./Controls";
+import { Head, Loading, Segments, Select } from "./Controls";
 import { NOTE_HELP, NoteList } from "./News";
 import PlayerSearch from "./PlayerSearch";
 import { Field, PlayerLine, Who } from "./Projection";
@@ -18,8 +18,10 @@ const KEY = "my-team";
 type Member = Entry & { team: string | null; note: string; rating?: Rating; started: boolean; final: boolean };
 const UNSURE = ["Questionable", "Did not practice"];
 
-/** The team lives only in this browser. */
-function useSaved(): [Saved, (t: Saved) => boolean, boolean] {
+const NEW: League & { lost: number } = { version: 2, active: 0, list: [EMPTY], lost: 0 };
+
+/** The teams live only in this browser. */
+function useSaved(): [League & { lost: number }, (l: League) => boolean] {
   const text = useSyncExternalStore(
     (notify) => {
       const names = ["storage", KEY]; // other tabs, and this one
@@ -28,15 +30,15 @@ function useSaved(): [Saved, (t: Saved) => boolean, boolean] {
     },
     () => localStorage.getItem(KEY), () => null,
   );
-  const [saved, broken] = useMemo((): [Saved, boolean] => {
-    if (!text) return [EMPTY, false];
-    try { return [parseTeam(text), false]; } catch { return [EMPTY, true]; }
+  const league = useMemo(() => {
+    if (!text) return NEW;
+    try { return parseLeague(text); } catch { return { ...NEW, lost: 1 }; }
   }, [text]);
-  return [saved, (t) => {
-    try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { return false; }
+  return [league, ({ version, active, list }) => {
+    try { localStorage.setItem(KEY, JSON.stringify({ version, active, list })); } catch { return false; }
     dispatchEvent(new Event(KEY));
     return true;
-  }, broken];
+  }];
 }
 
 const cell = "border-t border-line px-2.5 py-2.5 whitespace-nowrap";
@@ -52,34 +54,56 @@ function Grid({ label, heads, children }: { label: string; heads: string[]; chil
   );
 }
 
-/** Saves where players were when their games started, so later updates can't move them. */
-function KeepLocks({ locks, stored, save }: { locks: Locks; stored: Locks | undefined; save: (l: Locks) => void }) {
-  const text = JSON.stringify(locks);
-  useEffect(() => { if ((locks.in.length || locks.out.length) && text !== JSON.stringify(stored)) save(locks); });
+/** Saves where players were when their games started, on every team, so later updates can't move them. */
+function KeepLocks({ list, locks, save }: { list: Saved[]; locks: Locks[]; save: (list: Saved[]) => void }) {
+  useEffect(() => {
+    const next = list.map((t, i) => ((locks[i].in.length || locks[i].out.length) && JSON.stringify(locks[i]) !== JSON.stringify(t.locks) ? { ...t, locks: locks[i] } : t));
+    if (next.some((t, i) => t !== list[i])) save(next);
+  });
   return null;
 }
 
+const TextBox = ({ label, value, placeholder, onChange, id }: { label: string; value: string; placeholder: string; onChange: (v: string) => void; id?: string }) => (
+  <label className="grid w-64 max-w-full gap-1 text-[13px] font-semibold text-muted">
+    {label}
+    <input id={id} type="text" maxLength={NAME_LENGTH} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} className="control w-full !text-base !font-normal placeholder:text-muted" />
+  </label>
+);
+
 export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
-  const [saved, save, broken] = useSaved();
+  const [league, store] = useSaved();
+  const saved = league.list[league.active];
   const [message, setMessage] = useState("");
-  const [format] = useFormat();
+  const [shared, setShared] = useFormat();
+  const format = saved.scoring ?? shared;
   const file = useRef<HTMLInputElement>(null);
   const list = usePlayers();
   const ratings = useRatings();
   const [everyone, setEveryone] = useState(false);
-  const later = useAhead();
+  const later = useAhead(format);
   const week = { data: later.week, failed: later.failed };
   const record = useLoad("record", () => getJson<{ season: number; columns: string[]; rows: never[][] }>("record.json"));
   const notes = useNotes().filter((n) => saved.players.includes(n.player_id));
   if (!list.data || !ratings.data || !week.data) return <><Head title="My team" updated={updated} /><Loading failed={list.failed || ratings.failed || week.failed} what="your team" /></>;
 
-  const change = (t: Saved, done: string) => setMessage(save(t) ? done : "Your browser refused to save the team. Export it to keep it.");
+  const put = (next: League, done: string) => setMessage(store(next) ? done : "Your browser refused to save the team. Export it to keep it.");
+  const change = (t: Saved, done: string) => put({ ...league, list: league.list.map((old, i) => (i === league.active ? t : old)) }, done);
+  const open = (active: number) => {
+    put({ ...league, active }, "");
+    setShared(league.list[active].scoring ?? format); // other pages follow the team on show
+  };
+  const add = () => {
+    put({ ...league, active: league.list.length, list: [...league.list.map((t) => ({ ...t, scoring: t.scoring ?? shared })), { ...EMPTY, scoring: format }] }, "Added a team. Name it, then add its players.");
+    requestAnimationFrame(() => { document.getElementById("team-name")?.focus(); });
+  };
+  const several = league.list.length > 1;
+  const title = teamName(saved, league.active);
   const f = FORMAT_INDEX[format];
   const { rows, absent = [] } = ratings.data;
   const { games, byes, week: now, season } = week.data;
   const when = `${season}-${now}`;
   const results = new Map(record.data?.season === season ? toRows<Recorded>(record.data.columns, record.data.rows).filter((r) => r.week === now && r.state !== "waiting").map((r) => [r.id, r.actual ?? [0, 0, 0]]) : []);
-  const describe = (id: string): Member => {
+  const describe = (id: string, f: number): Member => {
     const player = list.data!.find((p) => p.id === id);
     const team = id.startsWith("DST-") ? id.slice(4) : player?.team ?? null;
     const rating = rows.find((r) => r.id === id);
@@ -97,17 +121,35 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
       note: [state, started && (results.has(id) ? "Final" : "game has started")].filter(Boolean).join(", "),
     };
   };
-  /** Real points once the stats are published, the projection until then. */
-  const settle = (m: Member): Member => (m.final ? { ...m, points: results.get(m.id)![f] } : m);
-  const projected = saved.players.map(describe);
-  // A started player stays where he was. The first time this page sees that, it assumes he was where the best lineup had him.
-  const kept = saved.locks?.when === when ? saved.locks : { when, in: [], out: [] };
-  const lock = (m: Member) => (!m.started ? undefined : kept.in.includes(m.id) ? "in" : kept.out.includes(m.id) ? "out" : undefined);
-  const assumed = bestLineup(projected.map((m) => ({ ...m, locked: lock(m) })), saved.slots).starters.map((s) => s.player?.id);
-  const members = projected.map((m) => settle({ ...m, locked: m.started ? lock(m) ?? (assumed.includes(m.id) ? "in" : "out") : undefined }));
-  const locks: Locks = { when, in: members.filter((m) => m.locked === "in").map((m) => m.id), out: members.filter((m) => m.locked === "out").map((m) => m.id) };
+  /** One team's week: its lineup, its opponent and its chance to win. */
+  const plan = (t: Saved) => {
+    const f = FORMAT_INDEX[t.scoring ?? shared];
+    /** Real points once the stats are published, the projection until then. */
+    const settle = (m: Member): Member => (m.final ? { ...m, points: results.get(m.id)![f] } : m);
+    const projected = t.players.map((id) => describe(id, f));
+    // A started player stays where he was. The first time this page sees that, it assumes he was where the best lineup had him.
+    const kept = t.locks?.when === when ? t.locks : { when, in: [], out: [] };
+    const lock = (m: Member) => (!m.started ? undefined : kept.in.includes(m.id) ? "in" : kept.out.includes(m.id) ? "out" : undefined);
+    const assumed = bestLineup(projected.map((m) => ({ ...m, locked: lock(m) })), t.slots).starters.map((s) => s.player?.id);
+    const members = projected.map((m) => settle({ ...m, locked: m.started ? lock(m) ?? (assumed.includes(m.id) ? "in" : "out") : undefined }));
+    const locks: Locks = { when, in: members.filter((m) => m.locked === "in").map((m) => m.id), out: members.filter((m) => m.locked === "out").map((m) => m.id) };
+    const { starters, bench } = bestLineup(members, t.slots);
+    const total = starters.reduce((n, s) => n + (s.player?.points ?? 0), 0);
+    // This week's opponent, whose lineup is typed in.
+    const facing = t.opponent?.when === when ? t.opponent : { when, players: [] };
+    const theirs = facing.players.map((id) => settle(describe(id, f)));
+    const size = Object.values(t.slots).reduce((a, b) => a + b, 0);
+    const side = (list: Member[]) => list.map((m) => ({ points: m.points ?? 0, ...(m.final || m.points === null ? {} : { low: m.rating!.low[f], high: m.rating!.high[f] }) }));
+    const ours = starters.flatMap((s) => (s.player ? [s.player] : []));
+    const settled = [...ours, ...theirs].every((m) => m.final || m.points === null);
+    const chance = swing && members.length && theirs.length === size ? winChance(side(ours), side(theirs), swing) : null;
+    return { projected, members, locks, starters, bench, total, facing, theirs, size, settled, odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
+  };
+  const swing = ratings.data.swing;
+  const plans = league.list.map(plan);
+  const { projected, members, locks, starters, bench, total, facing, theirs, size, settled, odds } = plans[league.active];
+  const face = (players: string[], done: string) => change({ ...saved, opponent: { ...facing, players } }, done);
   const move = (m: Member) => change({ ...saved, locks: { when, in: m.locked === "in" ? locks.in.filter((p) => p !== m.id) : [...locks.in, m.id], out: m.locked === "in" ? [...locks.out, m.id] : locks.out.filter((p) => p !== m.id) } }, "");
-  const { starters, bench } = bestLineup(members, saved.slots);
   // Everyone who is out or might be: who takes his spot here, and who takes his job on his own team.
   const missing = members.filter((m) => !m.started && m.rating && (m.rating.status === "Out" || UNSURE.includes(m.rating.status ?? ""))).map((m) => {
     const absence = absent.find((a) => a.id === m.id);
@@ -122,23 +164,11 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const from = before !== undefined && now - before >= 0.5 ? `, up from ${before.toFixed(1)}` : "";
     return a.status === "Out" ? `Steps in for ${a.name}, who is out${from}` : `Steps in if ${a.name} sits: ${now.toFixed(1)}${from}`;
   });
-  const total = starters.reduce((n, s) => n + (s.player?.points ?? 0), 0);
-
-  // This week's opponent, whose lineup is typed in.
-  const theirs = (saved.opponent?.when === when ? saved.opponent.players : []).map((id) => settle(describe(id)));
-  const face = (players: string[], done: string) => change({ ...saved, opponent: { when, players } }, done);
-  const size = Object.values(saved.slots).reduce((a, b) => a + b, 0);
-  const side = (list: Member[]) => list.map((m) => ({ points: m.points ?? 0, ...(m.final || m.points === null ? {} : { low: m.rating!.low[f], high: m.rating!.high[f] }) }));
-  const ours = starters.flatMap((s) => (s.player ? [s.player] : []));
-  const swing = ratings.data.swing;
-  const settled = [...ours, ...theirs].every((m) => m.final || m.points === null);
-  const chance = swing && theirs.length === size ? winChance(side(ours), side(theirs), swing) : null;
-  const odds = chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance));
 
   // Players worth adding: not on either team, not taken, and still to play.
   const taken = new Set([...saved.players, ...(saved.taken ?? []), ...theirs.map((m) => m.id)]);
   const likely = likelyTaken(list.data.filter((p) => p.team && p.games >= 4).map((p) => ({ id: p.id, position: p.position === "FB" ? "RB" : p.position, average: p[format] / p.games })), saved);
-  const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id)).filter((m) => !m.started && m.points !== null);
+  const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id, f)).filter((m) => !m.started && m.points !== null);
   const newStarters = new Set(absent.filter((a) => a.status === "Out" && (!a.before || a.points[f] - a.before[f] >= 0.5)).map((a) => a.backup));
   const adds = pickups(members, free, saved.slots).filter((a, i, all) => all.slice(0, i).filter((b) => b.player.position === a.player.position).length < 2).slice(0, 8);
   const alsoNew = free.filter((m) => newStarters.has(m.id) && !adds.some((a) => a.player.id === m.id)).sort((a, b) => b.points! - a.points!).slice(0, 4);
@@ -149,18 +179,18 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const exportTeam = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(saved, null, 2)], { type: "application/json" }));
-    link.download = "fantasycheck-team.json";
+    link.download = `fantasycheck-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "team"}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
-    setMessage("Team exported.");
+    setMessage(`${title} exported.`);
   };
   const importTeam = async (chosen: File | undefined) => {
     if (!chosen) return;
     try {
       const next = parseTeam(chosen.size > 100_000 ? "" : await chosen.text());
-      if (saved.players.length && !confirm(`Replace your current team of ${saved.players.length} with the ${next.players.length} players in this file?`)) return;
+      if (saved.players.length && !confirm(`Replace ${title}, ${saved.players.length} players, with the ${next.players.length} players in this file?`)) return;
       const unknown = next.players.filter((id) => !id.startsWith("DST-") && !list.data!.some((p) => p.id === id)).length;
-      change(next, `Imported ${next.players.length} players.${unknown ? ` ${unknown} of them are not in the data.` : ""}`);
+      change({ ...next, name: next.name ?? saved.name, scoring: next.scoring ?? saved.scoring }, `Imported ${next.players.length} players.${unknown ? ` ${unknown} of them are not in the data.` : ""}`);
     } catch (e) { setMessage((e as Error).message); }
   };
   const detail = (m: Member, extra?: string, slot?: string) => {
@@ -172,7 +202,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const upcoming = Object.values(byes).some((w) => w >= now);
   const manage = (
     <section id="edit" className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
-      <div><h2>Edit team</h2><p className="mt-1 text-sm text-muted">Saved only in this browser. Export a copy to back it up or move it to another device.</p></div>
+      <div><h2>Edit {several ? title : "team"}</h2><p className="mt-1 text-sm text-muted">Saved only in this browser. Export a copy to back it up or move it to another device.{several && " Export and Import cover this team only."}</p></div>
+      <TextBox id="team-name" label="Team name" value={saved.name ?? ""} placeholder={teamName(EMPTY, league.active)} onChange={(name) => change({ ...saved, name: name || undefined }, "")} />
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-64 max-w-full"><PlayerSearch label="Add a player" exclude={saved.players} onPick={(p) => change({ ...saved, players: [...saved.players, p.id] }, `Added ${p.name}.`)} /></div>
         <Select
@@ -208,6 +239,11 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
           </ul>
         </div>
       )}
+      {several && (
+        <button className="control justify-self-start text-warn" onClick={() => {
+          if (!saved.players.length || confirm(`Delete ${title} and its ${saved.players.length} players?`)) put({ ...league, active: Math.max(0, league.active - 1), list: league.list.filter((_, i) => i !== league.active) }, `Deleted ${title}.`);
+        }}>Delete {title}</button>
+      )}
     </section>
   );
 
@@ -215,15 +251,30 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     <>
       <Head title="My team" updated={updated}>
         {members.length > 0 && <a className="control flex items-center" href="#edit">Edit team</a>}
-        <ScoringToggle />
+        {league.list.length < MOST_TEAMS ? <button className="control" onClick={add}>Add team</button> : <span className="flex min-h-11 items-center text-sm text-muted">{MOST_TEAMS} teams, the most you can add</span>}
+        <Segments label={several ? `Fantasy scoring for ${title}` : "Fantasy scoring"} value={format} options={Object.entries(FORMATS) as [Format, string][]} onChange={(scoring) => { if (saved.scoring) change({ ...saved, scoring }, ""); setShared(scoring); }} />
       </Head>
-      {broken && <p role="alert" className="text-warn">The saved team couldn’t be read. Import a backup, or add players to start again.</p>}
+      <KeepLocks list={league.list} locks={plans.map((p) => p.locks)} save={(list) => store({ ...league, list })} />
+      {several && (
+        <nav aria-label="Your teams" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 nav:grid-cols-5">
+          {plans.map((p, i) => {
+            const rival = p.facing.name?.trim();
+            return (
+              <button key={i} aria-current={i === league.active ? "true" : undefined} onClick={() => open(i)} className={`team-tab grid min-w-0 cursor-pointer content-start gap-0.5 rounded-[20px] px-4 py-3 text-left ${i === league.active ? "on" : "card"}`}>
+                <span className="font-bold [overflow-wrap:anywhere]">{teamName(league.list[i], i)}</span>
+                <span className="text-[13px] [overflow-wrap:anywhere]">{!p.members.length ? "No players yet" : p.odds !== null ? `${percent(p.odds)} to win${rival ? ` vs ${rival}` : ""}` : rival ? `vs ${rival}` : "No opponent yet"}</span>
+                {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.theirs.length === p.size && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} projected</span>}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+      {league.lost > 0 && <p role="alert" className="text-warn">{league.lost === 1 ? "A saved team" : `${league.lost} saved teams`} couldn’t be read. Import a backup, or add players to start again.</p>}
 
       {members.length === 0 ? <><p>No players yet. Search for one below to start.</p>{manage}</> : (
         <>
-          <KeepLocks locks={locks} stored={saved.locks} save={(l) => save({ ...saved, locks: l })} />
           <div className="grid gap-3">
-            <Field title={`Week ${now} lineup`} total={total} rows={starters.map((s, i) => ({
+            <Field title={several ? `${title}, week ${now}` : `Week ${now} lineup`} total={total} rows={starters.map((s, i) => ({
               key: `${s.slot}${i}`, slot: SLOTS[s.slot].label.split(" (")[0], id: s.player?.id, name: s.player?.name, team: s.player?.team,
               detail: s.player ? detail(s.player, s.close ? `Close call with ${s.close.name} (${s.close.points!.toFixed(1)})` : undefined, s.slot) : "Empty: no one can fill this",
               points: s.player?.points ?? null, ...(s.player?.final ? {} : { low: s.player?.rating?.low[f], high: s.player?.rating?.high[f] }),
@@ -248,7 +299,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               </section>
             )}
             <section className="panel grid grid-cols-[minmax(0,1fr)] content-start gap-3 p-5">
-              <h2>This week’s matchup</h2>
+              <h2>This week’s matchup{facing.name?.trim() && ` vs ${facing.name.trim()}`}</h2>
               {odds !== null && (
                 <div className="grid gap-2">
                   <p><strong className="text-[clamp(2.2rem,6vw,3rem)] leading-none font-[750] tracking-[-.04em] [font-stretch:125%]">{percent(odds)}</strong> chance to win{!settled && <> <span className="pill">Estimate</span></>}</p>
@@ -259,6 +310,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               {!swing ? <p>The chance to win isn’t shown, because it did not test well enough.</p> : theirs.length !== size && (
                 <p>{theirs.length === 0 ? `Add the ${size} players your opponent is starting to see your chance to win.` : theirs.length < size ? `Add ${size - theirs.length} more to see your chance to win.` : `That’s ${theirs.length - size} more than the ${size} starters in your league settings.`}</p>
               )}
+              <TextBox label="Opponent’s name" value={facing.name ?? ""} placeholder="Optional" onChange={(name) => change({ ...saved, opponent: { ...facing, name: name || undefined } }, "")} />
               <div className="flex flex-wrap items-end gap-3">
                 <div className="w-60 max-w-full"><PlayerSearch label="Add their player" exclude={[...saved.players, ...theirs.map((m) => m.id)]} onPick={(p) => face([...theirs.map((m) => m.id), p.id], `Added ${p.name} to your opponent.`)} /></div>
                 <Select
@@ -341,7 +393,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
             {(saved.taken?.length ?? 0) > 0 && (
               <details>
                 <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
-                <ul>{saved.taken!.map(describe).map((m) => (
+                <ul>{saved.taken!.map((id) => describe(id, f)).map((m) => (
                   <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={m.position}>
                     <button className="control" aria-label={`${m.name} is available`} onClick={() => change({ ...saved, taken: saved.taken!.filter((p) => p !== m.id) }, `${m.name} is available again.`)}>Available</button>
                   </PlayerLine>

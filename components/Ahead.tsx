@@ -1,5 +1,5 @@
 "use client";
-import { FORMAT_INDEX, getJson, useFormat, useLoad } from "@/lib/client";
+import { FORMAT_INDEX, getJson, useFormat, useLoad, type Format } from "@/lib/client";
 import { rankAllowed } from "@/lib/ranks";
 import { ordinal } from "@/lib/team";
 import type { TeamSeason, Week } from "@/lib/types";
@@ -7,8 +7,9 @@ import type { TeamSeason, Week } from "@/lib/types";
 export type Later = { week: number; opp: string | null; home: number; level: "Easy" | "Average" | "Hard" | null; rank: number | null };
 
 /** A function giving a team's remaining games and how much each opponent allows to a position. */
-export function useAhead(): { week?: Week; ahead?: (team: string | null, position: string, most?: number) => Later[]; failed: boolean } {
-  const [format] = useFormat();
+export function useAhead(scoring?: Format): { week?: Week; ahead?: (team: string | null, position: string, most?: number) => Later[]; failed: boolean } {
+  const [shared] = useFormat();
+  const format = scoring ?? shared;
   const week = useLoad("week", () => getJson<Week>("week.json"));
   const teams = useLoad(week.data ? `teams${week.data.season}` : null, () => getJson<TeamSeason[]>(`teams/${week.data!.season}.json`));
   if (!week.data || !teams.data) return { week: week.data, failed: week.failed || teams.failed };
