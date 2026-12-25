@@ -1,5 +1,5 @@
 {
- "read_through": "2026-12-24T22:07Z",
+ "read_through": "2026-12-24T23:13Z",
  "notes": [
   {
    "player_id": "00-0039165",
@@ -533,6 +533,51 @@
    ],
    "created_at": "2026-12-24T22:17Z",
    "expires_at": "2027-01-03T22:17Z"
+  },
+  {
+   "player_id": "00-0038128",
+   "summary": "Miami's head coach says Willis will play Sunday against the Chargers. He took the starter's practice work this week while still managing a core injury that has already cost him five games, so some risk of aggravating it remains.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/afc-notes-geno-smith-cade-klubnik-bills-dolphins-jets/",
+    "https://www.espn.com/nfl/preview?gameId=401873150"
+   ],
+   "created_at": "2026-12-25T02:09Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0037120",
+   "summary": "Dallas used its last injured reserve return designation on Goodson. That opens a path back this season, but the report did not say he has been activated or when he might play, so any role is uncertain.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/nfc-notes-brian-schottenheimer-von-miller-cowboys-eagles-giants/"
+   ],
+   "created_at": "2026-12-25T02:09Z",
+   "expires_at": "2027-01-04T02:09Z"
+  },
+  {
+   "player_id": "00-0039363",
+   "summary": "San Francisco designated Guerendo to return from the physically unable to perform list. He can work toward activation, but no game date was given and any role behind Christian McCaffrey is unknown.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/nfl-transactions-thursday-12-24-2/"
+   ],
+   "created_at": "2026-12-25T02:09Z",
+   "expires_at": "2027-01-04T02:09Z"
+  },
+  {
+   "player_id": "00-0041547",
+   "summary": "Concepcion was limited at Cleveland's Thursday practice with a knee injury. His status for Sunday in Baltimore was not settled in the report, so check the final injury designations.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/browns-see-4-return-practice-221916320.html"
+   ],
+   "created_at": "2026-12-25T02:09Z",
+   "expires_at": "2026-12-28T14:00Z"
   }
  ]
 }
