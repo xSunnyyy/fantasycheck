@@ -661,3 +661,10 @@ def test_weather_is_kept_only_where_it_helps_in_bad_weather():
     assert backtest.pick_weather(no_cold, by, [1, 2], 1)["kept"] == ["weather"]
     hurts = lambda extra, s: np.full(50, 10.0 if not extra else 12.0)
     assert backtest.pick_weather(hurts, by, [1, 2], 1)["kept"] == []
+
+
+def test_practice_squad_quarterback_listed_first_can_play():
+    roster = {p: {"status": s, "week": 16} for p, s in {"first": "DEV", "second": "ACT", "third": "DEV", "back": "DEV", "hurt": "RES"}.items()}
+    chart = {"ATL": [["QB", 1, "first", ""], ["QB", 2, "second", ""], ["QB", 3, "third", ""], ["RB", 1, "back", ""]], "NE": [["QB", 1, "hurt", ""]]}
+    assert ratings.unavailable(roster, chart, {}, 16) == {"third", "back", "hurt"}
+    assert "first" in ratings.unavailable(roster, chart, {"ATL": [{"id": "first", "status": "Out"}]}, 16)

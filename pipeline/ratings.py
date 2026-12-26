@@ -54,7 +54,7 @@ SCORES = {"QB": ("passing_tds", "rushing_tds"), "RB": ("rushing_tds", "receiving
 
 NO_LINE = {"opp": None, "home": 0.0, "implied": None, "spread": None, "roof": None, "type": "REG"}
 GONE = ("CUT", "RET", "TRD", "TRC", "TRT")  # no longer on the team
-CAN_PLAY = ("ACT", "INA")  # any other roster status means the player cannot play
+CAN_PLAY = ("ACT", "INA")  # any other roster status means the player cannot play, except as in `unavailable`
 
 
 def conditions(weather: tuple, roof: str | None) -> dict:
@@ -438,6 +438,13 @@ def in_order(points) -> list[float]:
     return [min(std, half), half, max(ppr, half)]
 
 
+def unavailable(roster: dict[str, dict], chart: dict[str, list], injuries: dict[str, list], week: int) -> set[str]:
+    """Everyone who cannot play. A practice-squad quarterback listed first on his team's depth chart is about to be called up, so he can."""
+    called_up = {next((r[2] for r in rows if r[0] == "QB"), None) for rows in chart.values()}
+    out = {p for p, r in roster.items() if (r["status"] not in CAN_PLAY and not (r["status"] == "DEV" and p in called_up)) or (r["status"] == "INA" and r["week"] == week)}
+    return out | {i["id"] for rows in injuries.values() for i in rows if i["status"] in LEAVES_OUT}
+
+
 def step_ins(shares: dict[str, float], chart: list[str], out: set, jobs: int) -> dict[str, str]:
     """Regular who is out -> teammate who takes his job. The most-used healthy player is next, then the depth chart. `chart` is in order."""
     ranked = sorted({*shares, *chart}, key=lambda p: (-shares.get(p, 0.0), chart.index(p) if p in chart else 99))
@@ -485,9 +492,8 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     schedule = frames["schedules"].to_dicts()
     panel = load_panel(data, schedule)
     roster = {r["gsis_id"]: r for r in frames["rosters"].filter(pl.col("gsis_id").is_not_null()).sort("week").to_dicts()}
-    out = {p for p, r in roster.items() if r["status"] not in CAN_PLAY or (r["status"] == "INA" and r["week"] == week)}
-    out |= {i["id"] for rows in week_file["injuries"].values() for i in rows if i["status"] in LEAVES_OUT}
     chart = matchups.depth_chart(frames["depth"])
+    out = unavailable(roster, chart, week_file["injuries"], week)
     sky = {t: weather.expected(g["weather"]) for g in week_file["games"] for t in (g["home"], g["away"])}
     report = {i["id"]: None if i["status"] == "Active" else i["status"] or i["practice"] for rows in week_file["injuries"].values() for i in rows}
     # The depth chart's first healthy quarterback started 96% of games in 2025 and 2026. If he is missing practice, his backup is rated too.
