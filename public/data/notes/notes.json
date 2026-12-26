@@ -1,52 +1,39 @@
 {
- "read_through": "2026-12-25T04:31Z",
+ "read_through": "2026-12-26T17:44Z",
  "notes": [
   {
-   "player_id": "00-0039165",
-   "summary": "Seattle ruled Charbonnet out of Friday's game against the Rams with a concussion. He has no fantasy value this week, and his next step is clearing the protocol.",
-   "impact": "down",
-   "confidence": "high",
-   "sources": [
-    "https://www.espn.com/nfl/story/_/id/50875170/seahawks-rule-charbonnet-jobe-christmas-game-rams",
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/seahawks-rule-out-rb-zach-charbonnet"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-26T14:00Z"
-  },
-  {
    "player_id": "00-0038797",
-   "summary": "Wilson moves up with Charbonnet out Friday against the Rams, but his share is less certain than it looked. CBS expects him to start ahead of Joe Mixon, while a Yahoo headline says Seattle plans to start Mixon. Wilson has also had fumbling problems this season.",
-   "impact": "unclear",
-   "confidence": "low",
+   "summary": "Wilson had 24 carries for 113 yards against the Rams on Friday, well ahead of Joe Mixon's seven. He should lead Seattle's backfield again if Zach Charbonnet's concussion keeps him out, but Charbonnet's status for Week 17 is not known.",
+   "impact": "up",
+   "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/zach-charbonnet-concussion-ruled-out-joe-mixon-seahawks-debut-christmas-rams/",
-    "https://sports.yahoo.com/nfl/articles/tank-dell-inactive-thursday-night-235525850.html"
+    "https://www.rotowire.com/football/player/emanuel-wilson-17593",
+    "https://sports.yahoo.com/nfl/breaking-news/article/joe-mixons-mysterious-previous-foot-injury-is-similar-to-avascular-necrosis-seahawks-gm-john-schneider-says-172453515.html"
    ],
-   "created_at": "2026-12-25T15:34Z",
-   "expires_at": "2026-12-26T14:00Z"
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0033897",
-   "summary": "Mixon is expected to make his Seattle debut Friday against the Rams, his first game since the 2024 season. Reports disagree on his role: CBS expects him to back up Emanuel Wilson, while a Yahoo headline says Seattle plans to start him. Check the lineup before kickoff.",
-   "impact": "up",
-   "confidence": "low",
-   "sources": [
-    "https://www.cbssports.com/nfl/news/zach-charbonnet-concussion-ruled-out-joe-mixon-seahawks-debut-christmas-rams/",
-    "https://sports.yahoo.com/nfl/articles/tank-dell-inactive-thursday-night-235525850.html"
-   ],
-   "created_at": "2026-12-25T15:34Z",
-   "expires_at": "2026-12-26T14:00Z"
-  },
-  {
-   "player_id": "00-0036963",
-   "summary": "St. Brown has a broken rib and did not practice Thursday. He says he will try to play Monday night against the Giants, but that depends on how well he tolerates the pain. Even if active, he carries extra risk.",
+   "summary": "Mixon ran seven times for 13 yards Friday in his first game since the 2024 season, while Emanuel Wilson had 24 carries. He looks like a backup for now, and Seattle's plans for him in Week 17 were not reported.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/amon-ra-st-brown-lions-pay-me-a-lot-of-money-ill-try-to-play-through-broken-rib",
-    "https://sports.yahoo.com/nfl/articles/lions-giants-week-16-injury-214852145.html"
+    "https://sports.yahoo.com/nfl/breaking-news/article/joe-mixons-mysterious-previous-foot-injury-is-similar-to-avascular-necrosis-seahawks-gm-john-schneider-says-172453515.html"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0036963",
+   "summary": "St. Brown was limited Friday with a broken rib, and his coach said he would join Saturday's walkthrough. That is progress after he sat out Thursday, but the Lions have not settled whether he plays Monday night against the Giants. Pain could limit him even if he is active.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/amon-ra-st-brown-15332",
+    "https://sports.yahoo.com/nfl/articles/detroit-lions-injury-report-amon-211828574.html"
+   ],
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-29T14:00Z"
   },
   {
@@ -85,18 +72,6 @@
    "expires_at": "2026-12-28T14:00Z"
   },
   {
-   "player_id": "00-0040126",
-   "summary": "Loveland is off Chicago's injury report and set to face Green Bay on Friday after a knee sprain cost him three games. He practiced fully this week and should step back into the lead tight end role.",
-   "impact": "up",
-   "confidence": "high",
-   "sources": [
-    "https://www.espn.com/nfl/story/_/id/50875118/bears-colston-loveland-set-return-christmas-day-vs-packers",
-    "https://sports.yahoo.com/nfl/articles/colston-loveland-no-injury-designation-190834415.html"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-26T14:00Z"
-  },
-  {
    "player_id": "00-0039338",
    "summary": "Bowers moved up to a full practice on Thursday after being limited by an ankle issue. That points to him playing Sunday against Tennessee in his usual role.",
    "impact": "up",
@@ -109,72 +84,75 @@
   },
   {
    "player_id": "00-0040734",
-   "summary": "Henderson missed practice on both Wednesday and Thursday with an illness, and he is still working back from injured reserve. His chances of playing Sunday against the Jets look doubtful for now.",
+   "summary": "New England ruled Henderson out for Sunday against the Jets with an illness after he missed practice all week. He has no value this week.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/patriots-vs-jets-thursday-injury-213436288.html"
+    "https://sports.yahoo.com/nfl/articles/patriots-vs-jets-friday-injury-213124855.html",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/patriots-list-tommy-devito-rhamondre-stevenson-as-questionable"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0036875",
-   "summary": "Stevenson was limited on Thursday with a knee issue. If he is active Sunday against the Jets, TreVeyon Henderson's missed practices could leave him with more work, but the knee is worth watching.",
+   "summary": "Stevenson is questionable for Sunday against the Jets with a knee issue after limited practices all week. TreVeyon Henderson is out, so Stevenson could see a heavy share if he plays. If he sits, Corey Kiner and Lan Larison are the likely fill-ins.",
    "impact": "unclear",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.rotowire.com/football/player/rhamondre-stevenson-15372",
-    "https://sports.yahoo.com/nfl/articles/patriots-vs-jets-thursday-injury-213436288.html"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/patriots-list-tommy-devito-rhamondre-stevenson-as-questionable",
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0038476",
-   "summary": "DeVito is in line to start for New England on Sunday against the Jets with Drake Maye not practicing. He was limited Thursday himself, listed with a chest injury.",
+   "summary": "DeVito is expected to start Sunday against the Jets with Drake Maye out, but a chest injury has him listed as questionable after a week of limited practice. Behren Morton would step in if he cannot go.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/patriots-vs-jets-thursday-injury-213436288.html",
-    "https://www.espn.com/nfl/preview?gameId=401873151"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/patriots-list-tommy-devito-rhamondre-stevenson-as-questionable",
+    "https://www.rotowire.com/football/player/tommy-devito-16797",
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0039851",
-   "summary": "Maye did not practice Thursday because of a fibula injury, and Tommy DeVito is set to start in his place Sunday against the Jets.",
+   "summary": "Maye is out Sunday against the Jets with his broken fibula. Reporters say he may resume practicing next week, with Week 18 or the playoffs as possible return points. The team has not set a date.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/patriots-vs-jets-thursday-injury-213436288.html"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/patriots-list-tommy-devito-rhamondre-stevenson-as-questionable",
+    "https://www.profootballrumors.com/2026/12/pats-drake-maye-could-return-in-week-18"
    ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-28T14:00Z"
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0031408",
-   "summary": "Evans missed Thursday's practice with an Achilles issue, and it was not his first absence this week. His status for Sunday in Kansas City is in question.",
+   "summary": "San Francisco ruled Evans out for Sunday in Kansas City with an Achilles issue. His coach was hopeful it is less serious than his earlier problem on the other side, but plans to be careful with him.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.rotowire.com/football/player/mike-evans-9253",
-    "https://sports.yahoo.com/nfl/articles/mike-evans-deebo-samuel-among-212406926.html"
+    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/mike-evans-deebo-samuel-ruled-out-for-sunday"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0035719",
-   "summary": "Samuel sat out practice again Thursday with a shoulder injury. His availability for Sunday in Kansas City is uncertain, and Mike Evans is also missing practice.",
+   "summary": "San Francisco ruled Samuel out for Sunday in Kansas City with a shoulder injury he had been playing through. The team thinks a week of rest will help, but no return date was given.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.rotowire.com/football/player/deebo-samuel-13429",
-    "https://sports.yahoo.com/nfl/articles/mike-evans-deebo-samuel-among-212406926.html"
+    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/mike-evans-deebo-samuel-ruled-out-for-sunday"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -202,13 +180,14 @@
   },
   {
    "player_id": "00-0040784",
-   "summary": "Judkins practiced fully on Wednesday and Thursday while working back from a concussion. That is a good sign for Sunday in Baltimore, though final clearance was not confirmed in the report.",
+   "summary": "Judkins has cleared the concussion protocol and carries no injury designation, so he is set to play Sunday in Baltimore after missing two games. He practiced fully all week, which points to his usual role.",
    "impact": "up",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879760/browns-rb-judkins-return-2-game-absence-vs-ravens",
     "https://www.rotowire.com/football/player/quinshon-judkins-18516"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -247,59 +226,59 @@
   },
   {
    "player_id": "00-0041027",
-   "summary": "Arizona took Love off injured reserve after a high ankle sprain cost him six games. Whether he plays Sunday in New Orleans was not decided, and he could be eased in if he does.",
+   "summary": "Love is set to play Sunday in New Orleans, his first game since November 1. His coach said his snaps will be managed, though he can be used in any part of the offense. Expect a smaller workload than usual.",
    "impact": "up",
    "confidence": "high",
    "sources": [
-    "https://www.profootballrumors.com/2026/12/cardinals-activate-jeremiyah-love-from-ir",
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/cardinals-activate-jeremiyah-love-to-the-active-roster"
+    "https://www.espn.com/nfl/story/_/id/50879364/cardinals-rb-jeremiyah-love-play-play-count"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0037263",
-   "summary": "Jeremiyah Love is back on Arizona's active roster, which threatens Allgeier's hold on the lead back job. Love's status for Sunday is still open, so Allgeier could keep most of the work for another week.",
+   "summary": "Jeremiyah Love returns Sunday in New Orleans, which cuts into Allgeier's role. Love's snaps will be managed, so Allgeier should still get a meaningful share this week, with less certain work after that.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.profootballrumors.com/2026/12/cardinals-activate-jeremiyah-love-from-ir"
+    "https://www.espn.com/nfl/story/_/id/50879364/cardinals-rb-jeremiyah-love-play-play-count"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0039491",
-   "summary": "Coker was a late addition to Carolina's injury report and sat out Thursday with a quad problem. A new injury this late in the week puts his status for Sunday in Pittsburgh in doubt.",
+   "summary": "Coker is questionable for Sunday in Pittsburgh with a quad injury and did not practice Thursday or Friday. Missing both days makes him a risky play even if he is active.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/jalen-coker-added-to-panthers-injury-report-does-not-practice-due-to-a-quad-injury"
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0036894",
-   "summary": "Freiermuth has missed two straight practices, with a hamstring issue now listed alongside his knee. He is at risk of missing Sunday's game against Carolina.",
+   "summary": "Pittsburgh downgraded Freiermuth to out for Sunday against Carolina with knee and hamstring injuries after he missed practice all week.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/pat-freiermuth-misses-second-straight-204322316.html",
-    "https://www.rotowire.com/football/player/pat-freiermuth-15267"
+    "https://www.rotowire.com/football/player/pat-freiermuth-15267",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/steelers-list-chris-boswell-pat-freiermuth-as-questionable"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0031136",
-   "summary": "Boswell practiced fully on Thursday after a back injury kept him out in Week 15. He looks on track to kick Sunday against Carolina.",
-   "impact": "up",
+   "summary": "Boswell is questionable for Sunday against Carolina with the back injury that kept him out in Week 15. He has practiced fully this week and seems likely to kick, but check the inactives.",
+   "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/steelers-kicker-chris-boswell-practices-202935751.html"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/steelers-list-chris-boswell-pat-freiermuth-as-questionable",
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -328,14 +307,14 @@
   },
   {
    "player_id": "00-0031381",
-   "summary": "The Rams ruled Adams out for Friday's game in Seattle even though he returned to practice this week from a hamstring injury. He has not played since Week 6, and no return date was given.",
+   "summary": "Adams missed Friday's loss in Seattle. His coach said he still felt his hamstring grab in team drills on Wednesday, so a return on January 3 in Tampa Bay is not certain. He has not played since Week 6.",
    "impact": "down",
-   "confidence": "high",
+   "confidence": "medium",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50869338/rams-rule-davante-adams-game-vs-seahawks"
+    "https://www.rotowire.com/football/player/davante-adams-9455"
    ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-26T14:00Z"
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0034844",
@@ -375,70 +354,48 @@
   },
   {
    "player_id": "00-0041438",
-   "summary": "Tate missed practice Wednesday and Thursday with a low ankle sprain. His coach called him week to week, and Tennessee is out of the playoff race, so he may well sit Sunday in Las Vegas.",
+   "summary": "Tennessee ruled Tate out for Sunday in Las Vegas with a low ankle sprain. His coach does not expect a lasting problem, but no return date was given.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879568/titans-rookie-wr-carnell-tate-ruled-ankle-injury",
     "https://www.rotowire.com/football/player/carnell-tate-19268"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
-   "player_id": "00-0035700",
-   "summary": "Jacobs is off Green Bay's injury report after finger and illness issues limited him in practice. He should handle his usual lead role Friday in Chicago.",
-   "impact": "up",
-   "confidence": "medium",
-   "sources": [
-    "https://sports.yahoo.com/nfl/articles/josh-jacobs-set-play-week-193920570.html"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-26T14:00Z"
-  },
-  {
-   "player_id": "00-0038124",
-   "summary": "Watson carries no injury designation into Friday's game in Chicago after a quad issue limited him all week. He should be available in his normal receiving role.",
-   "impact": "up",
-   "confidence": "medium",
-   "sources": [
-    "https://sports.yahoo.com/nfl/articles/christian-watson-cleared-week-16-193608657.html"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-26T14:00Z"
-  },
-  {
    "player_id": "00-0040743",
-   "summary": "Shough missed a second straight practice Thursday with a shoulder injury. He is in real doubt for Sunday against Arizona, and Spencer Rattler would be next in line.",
+   "summary": "New Orleans ruled Shough out for Sunday against Arizona with a right shoulder injury. Spencer Rattler takes over at quarterback.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/tyler-shough-misses-practice-thursday-192124546.html",
-    "https://sports.yahoo.com/nfl/articles/thursday-saints-vs-cardinals-injury-194304080.html"
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0039376",
-   "summary": "Rattler could start for New Orleans on Sunday against Arizona because Tyler Shough has missed two practices with a shoulder injury. The team had not confirmed a starter in the reports read.",
+   "summary": "Rattler is set to start for New Orleans on Sunday against Arizona because Tyler Shough is out with a shoulder injury. How long he keeps the job depends on Shough's recovery.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/tyler-shough-misses-practice-thursday-192124546.html",
-    "https://www.espn.com/nfl/preview?gameId=401873148"
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0038542",
-   "summary": "Robinson has missed two straight practices with a knee injury. His coach has not ruled him out for Sunday against Tampa Bay, and Friday's injury designations should say more.",
+   "summary": "Atlanta ruled Robinson out for Sunday against Tampa Bay with a knee injury. His coach said scans found no structural damage, and the absence is not expected to be long.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/bijan-robinson-remains-practice-thursday-183343722.html"
+    "https://www.espn.com/nfl/story/_/id/50879618/falcons-star-rb-robinson-wr-london-vs-buccaneers",
+    "https://www.rotowire.com/football/player/bijan-robinson-16739"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -466,14 +423,14 @@
   },
   {
    "player_id": "00-0039361",
-   "summary": "Irving removed a post about retiring, and his coach said things are improving, but he was still away from the team as of Wednesday. No return date has been given, so he cannot be counted on yet.",
-   "impact": "unclear",
-   "confidence": "medium",
+   "summary": "Tampa Bay ruled Irving out for Sunday in Atlanta, listing an ankle injury and personal reasons. It is his second straight missed game, and he has been away from the team. No return date has been given.",
+   "impact": "down",
+   "confidence": "high",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/bucky-irving-deletes-retirement-post-says-things-are-improving",
-    "https://www.profootballrumors.com/2026/12/buccaneers-hold-optimism-for-return-of-rb-bucky-irving"
+    "https://sports.yahoo.com/nfl/articles/bucs-vs-falcons-final-injury-132532834.html",
+    "https://www.nytimes.com/athletic/7887716/2026/12/25/bijan-robinson-drake-london-falcons-buccaneers-out-injury/"
    ],
-   "created_at": "2026-12-24T22:17Z",
+   "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -524,25 +481,26 @@
   },
   {
    "player_id": "00-0037120",
-   "summary": "Dallas used its last injured reserve return designation on Goodson. That opens a path back this season, but the report did not say he has been activated or when he might play, so any role is uncertain.",
+   "summary": "Goodson is questionable for Sunday night against Jacksonville as he works back from injured reserve with a knee injury. He has practiced fully on back-to-back days, but his role would be uncertain if he is activated.",
    "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://nfltraderumors.co/nfc-notes-brian-schottenheimer-von-miller-cowboys-eagles-giants/"
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-25T02:09Z",
-   "expires_at": "2027-01-04T02:09Z"
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0039363",
-   "summary": "San Francisco designated Guerendo to return from the physically unable to perform list. He can work toward activation, but no game date was given and any role behind Christian McCaffrey is unknown.",
+   "summary": "Guerendo is questionable for Sunday in Kansas City with a pectoral injury as he nears a return. Even if he is active, any role behind Christian McCaffrey is likely to be small.",
    "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://nfltraderumors.co/nfl-transactions-thursday-12-24-2/"
+    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday",
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
    ],
-   "created_at": "2026-12-25T02:09Z",
-   "expires_at": "2027-01-04T02:09Z"
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0041547",
@@ -577,17 +535,6 @@
    ],
    "created_at": "2026-12-25T15:34Z",
    "expires_at": "2027-01-04T15:34Z"
-  },
-  {
-   "player_id": "00-0031203",
-   "summary": "Chicago tried out two other kickers this week after Santos missed from 50 yards in the loss to Buffalo. Neither was signed, so he should still kick Friday against Green Bay, but his hold on the job looks less secure.",
-   "impact": "down",
-   "confidence": "medium",
-   "sources": [
-    "https://www.profootballrumors.com/2026/12/bears-work-out-kickers-harrison-mevis-matthew-wright"
-   ],
-   "created_at": "2026-12-25T15:34Z",
-   "expires_at": "2026-12-26T14:00Z"
   },
   {
    "player_id": "00-0039229",
@@ -632,6 +579,210 @@
    ],
    "created_at": "2026-12-25T15:34Z",
    "expires_at": "2027-01-04T15:34Z"
+  },
+  {
+   "player_id": "00-0030279",
+   "summary": "Mike Evans and Deebo Samuel are both out Sunday in Kansas City. ESPN expects Allen to be among the top three receivers with Jordan Watkins and Demarcus Robinson, which should mean more targets for him.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday",
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040172",
+   "summary": "Watkins is expected to be one of San Francisco's top three receivers Sunday in Kansas City because Mike Evans and Deebo Samuel are out. Keenan Allen and Demarcus Robinson will compete with him for targets.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0031610",
+   "summary": "Carolina lists Waller as doubtful for Sunday in Pittsburgh with a knee injury, so he is unlikely to play. CBS expects Tommy Tremble and Mitchell Evans to split most of the tight end snaps if he sits.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0038558",
+   "summary": "Pat Freiermuth is out Sunday against Carolina, which should move Washington up to Pittsburgh's lead tight end job. Will Howard is making his first start at quarterback, so passing volume is hard to predict.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/pat-freiermuth-15267"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040170",
+   "summary": "Ayomanor is in line to be Tennessee's top receiver Sunday in Las Vegas with Carnell Tate out. He led the team with 69 snaps last week, so his playing time looks safe.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/elic-ayomanor-18552",
+    "https://www.espn.com/nfl/story/_/id/50879568/titans-rookie-wr-carnell-tate-ruled-ankle-injury"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0037746",
+   "summary": "Bijan Robinson is out Sunday against Tampa Bay, and Brian Robinson is next on Atlanta's depth chart. He should get more carries, though the reports did not say how the work will be divided.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879618/falcons-star-rb-robinson-wr-london-vs-buccaneers"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0037238",
+   "summary": "Atlanta ruled London out for Sunday against Tampa Bay with a concussion. He practiced on a limited basis but was still in the protocol Thursday, so he must finish clearing it before he returns.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50879618/falcons-star-rb-robinson-wr-london-vs-buccaneers",
+    "https://www.rotowire.com/football/player/drake-london-15868"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0038951",
+   "summary": "With Bucky Irving out again, Tucker should be Tampa Bay's main running back Sunday in Atlanta. CBS also expects Joshua Williams to get some of the work.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040198",
+   "summary": "Gordon has no injury designation for Sunday against the Chargers after an ankle injury. He is listed first on Miami's depth chart, so he should lead the backfield, though Jaylen Wright and Kaytron Allen could keep some work.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/ollie-gordon-18450"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040727",
+   "summary": "The Chargers ruled Harris out for Sunday in Miami with a back injury, so he has no value this week. Ladd McConkey and Quentin Johnston should lead the receivers.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0033885",
+   "summary": "Njoku is questionable for Sunday in Miami with a foot injury, but he practiced fully on Thursday and Friday. That suggests he will play, with a final check before kickoff.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0039391",
+   "summary": "Vidal is questionable for Sunday in Miami with a knee injury after limited practices all week. His availability and workload are both uncertain.",
+   "impact": "unclear",
+   "confidence": "high",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0039066",
+   "summary": "Las Vegas ruled Mayer out for Sunday against Tennessee with a knee injury. That leaves more of the tight end work to Brock Bowers.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040238",
+   "summary": "Jacksonville ruled Allen out for Sunday night in Dallas with a shoulder injury, so he has no value this week.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0040236",
+   "summary": "Monangai was carted off with a knee injury in Friday's win over Green Bay. A report says the Bears believe his ACL is intact but worry about the MCL and meniscus, with an MRI planned for Saturday. No result was available, and he could miss time.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/bears-concerned-rb-kyle-monangai-could-have-mcl-meniscus-injury/",
+    "https://www.espn.com/nfl/story/_/id/50880467/packers-franklin-adamant-did-not-try-injure-monangai"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0036275",
+   "summary": "Swift could take on a bigger share of Chicago's backfield if Kyle Monangai's knee injury keeps him out. The MRI result was not known yet, so the size of any increase is unclear.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/bears-concerned-rb-kyle-monangai-could-have-mcl-meniscus-injury/",
+    "https://www.espn.com/nfl/story/_/id/50880467/packers-franklin-adamant-did-not-try-injure-monangai"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0034827",
+   "summary": "Moore hurt his knee early in the second half Friday in Denver but came back and caught the winning touchdown. No diagnosis was reported, so watch next week's practice reports.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50881668/bills-wr-dj-moore-returns-injury-scare-catch-key-td",
+    "https://nfltraderumors.co/afc-notes-d-j-moore-geno-smith-bills-jets-ravens/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0038120",
+   "summary": "Hall's role has shrunk as Braelon Allen has emerged. The Jets' coach said who gets the work may depend on how the game is going, so Hall's touches Sunday against New England are hard to count on.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/afc-notes-malik-willis-breece-hall-geno-smith-dolphins-jets/"
+   ],
+   "created_at": "2026-12-26T18:19Z",
+   "expires_at": "2026-12-28T14:00Z"
   }
  ]
 }
