@@ -1,5 +1,5 @@
 {
- "read_through": "2026-12-26T17:44Z",
+ "read_through": "2026-12-27T07:16Z",
  "notes": [
   {
    "player_id": "00-0038797",
@@ -26,14 +26,14 @@
   },
   {
    "player_id": "00-0036963",
-   "summary": "St. Brown was limited Friday with a broken rib, and his coach said he would join Saturday's walkthrough. That is progress after he sat out Thursday, but the Lions have not settled whether he plays Monday night against the Giants. Pain could limit him even if he is active.",
+   "summary": "Detroit lists St. Brown as questionable for Monday night against the Giants with a broken rib. He wants to play, but his coach suggested the decision will come late. Have a backup ready, since Monday leaves few replacements.",
    "impact": "unclear",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.rotowire.com/football/player/amon-ra-st-brown-15332",
-    "https://sports.yahoo.com/nfl/articles/detroit-lions-injury-report-amon-211828574.html"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/lions-list-amon-ra-st-brown-as-questionable-for-monday-night",
+    "https://www.rotowire.com/football/player/amon-ra-st-brown-15332"
    ],
-   "created_at": "2026-12-26T18:19Z",
+   "created_at": "2026-12-27T17:35Z",
    "expires_at": "2026-12-29T14:00Z"
   },
   {
@@ -157,26 +157,15 @@
   },
   {
    "player_id": "00-0038597",
-   "summary": "Brown is listed as questionable with an ankle injury, but he is expected to play Saturday in Indianapolis and his coach sounded confident. The remaining risk is a reduced workload.",
-   "impact": "up",
+   "summary": "Brown was a late scratch Saturday in Indianapolis with an ankle injury. NFL Network's Ian Rapoport reports he is expected to play Thursday against Baltimore. Samaje Perine ran well in his place, so Brown may not get his full workload back right away.",
+   "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50874917/bengals-rb-chase-brown-ankle-questionable-vs-colts"
+    "https://www.rotowire.com/football/player/chase-brown-16934",
+    "https://www.espn.com/nfl/story/_/id/50886237/bengals-chase-brown-vs-colts-samaje-perine-rb1"
    ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-27T14:00Z"
-  },
-  {
-   "player_id": "00-0036442",
-   "summary": "Burrow has no injury designation for Saturday's game in Indianapolis after rib trouble limited him in practice this week. He should start as usual.",
-   "impact": "up",
-   "confidence": "high",
-   "sources": [
-    "https://www.rotowire.com/football/player/joe-burrow-14442",
-    "https://www.espn.com/nfl/story/_/id/50874917/bengals-rb-chase-brown-ankle-questionable-vs-colts"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-27T14:00Z"
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-01T14:00Z"
   },
   {
    "player_id": "00-0040784",
@@ -189,40 +178,6 @@
    ],
    "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
-  },
-  {
-   "player_id": "00-0033293",
-   "summary": "Jones has no injury designation for Saturday's game against Washington after a knee issue limited him earlier in the week. He should keep sharing the backfield with Jordan Mason.",
-   "impact": "up",
-   "confidence": "high",
-   "sources": [
-    "https://www.rotowire.com/football/player/aaron-jones-11763"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-27T14:00Z"
-  },
-  {
-   "player_id": "00-0031588",
-   "summary": "Diggs is off the injury report for Saturday's game in Minnesota after knee and foot problems held him back in practice. With Treylon Burks out, his target share looks secure.",
-   "impact": "up",
-   "confidence": "medium",
-   "sources": [
-    "https://www.rotowire.com/football/player/stefon-diggs-10133",
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/treylon-burks-among-commanders-ruled-out-for-saturday"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-27T14:00Z"
-  },
-  {
-   "player_id": "00-0037742",
-   "summary": "Washington ruled Burks out for Saturday's game in Minnesota with a quad injury, so he has no value this week.",
-   "impact": "down",
-   "confidence": "high",
-   "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/treylon-burks-among-commanders-ruled-out-for-saturday"
-   ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2026-12-27T14:00Z"
   },
   {
    "player_id": "00-0041027",
@@ -481,36 +436,36 @@
   },
   {
    "player_id": "00-0037120",
-   "summary": "Goodson is questionable for Sunday night against Jacksonville as he works back from injured reserve with a knee injury. He has practiced fully on back-to-back days, but his role would be uncertain if he is activated.",
-   "impact": "unclear",
-   "confidence": "medium",
+   "summary": "Dallas activated Goodson from injured reserve on Saturday, clearing the way for him to return Sunday night against Jacksonville from a knee injury. He had 40 carries in seven games before this, and how much work he gets right away is not known.",
+   "impact": "up",
+   "confidence": "high",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+    "https://nfltraderumors.co/cowboys-announced-three-roster-moves/",
+    "https://www.profootballrumors.com/2026/12/minor-nfl-transactions-12-26-26"
    ],
-   "created_at": "2026-12-26T18:19Z",
+   "created_at": "2026-12-27T17:35Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
    "player_id": "00-0039363",
-   "summary": "Guerendo is questionable for Sunday in Kansas City with a pectoral injury as he nears a return. Even if he is active, any role behind Christian McCaffrey is likely to be small.",
-   "impact": "unclear",
-   "confidence": "medium",
+   "summary": "San Francisco did not activate Guerendo for Sunday's game in Kansas City, so he stays on the physically unable to perform list for at least another week. Christian McCaffrey, Kaelon Black and Jordan James are the available backs.",
+   "impact": "down",
+   "confidence": "high",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50879937/receivers-evans-samuel-four-49ers-ruled-sunday",
-    "https://www.cbssports.com/nfl/news/nfl-week-16-injuries-jeremiyah-love-return-cleveland-defense-injuries-playoff-push/"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/49ers-dont-activate-isaac-guerendo-for-sundays-game"
    ],
-   "created_at": "2026-12-26T18:19Z",
-   "expires_at": "2026-12-28T14:00Z"
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0041547",
-   "summary": "Concepcion was limited at Cleveland's Thursday practice with a knee injury. His status for Sunday in Baltimore was not settled in the report, so check the final injury designations.",
-   "impact": "unclear",
+   "summary": "Concepcion came off Cleveland's injury report Friday after a knee issue limited him earlier in the week. He should be available Sunday in Baltimore in his normal role.",
+   "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/browns-see-4-return-practice-221916320.html"
+    "https://sports.yahoo.com/fantasy/articles/nfl-week-16-injury-report-222502637.html"
    ],
-   "created_at": "2026-12-25T02:09Z",
+   "created_at": "2026-12-27T17:35Z",
    "expires_at": "2026-12-28T14:00Z"
   },
   {
@@ -739,27 +694,25 @@
   },
   {
    "player_id": "00-0040236",
-   "summary": "Monangai was carted off with a knee injury in Friday's win over Green Bay. A report says the Bears believe his ACL is intact but worry about the MCL and meniscus, with an MRI planned for Saturday. No result was available, and he could miss time.",
+   "summary": "Monangai has a sprained MCL, but his ACL is intact and there is no meniscus damage, according to NFL Network's Ian Rapoport. There is no set timetable. Chicago hopes to have him for the playoffs, which suggests he could miss the last two regular-season games.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://nfltraderumors.co/bears-concerned-rb-kyle-monangai-could-have-mcl-meniscus-injury/",
-    "https://www.espn.com/nfl/story/_/id/50880467/packers-franklin-adamant-did-not-try-injure-monangai"
+    "https://www.profootballrumors.com/2026/12/bears-rb-kyle-monangai-may-have-meniscus-mcl-damage-nfl-could-discipline-packers-lb-zaire-franklin"
    ],
-   "created_at": "2026-12-26T18:19Z",
-   "expires_at": "2027-01-04T14:00Z"
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-06T14:00Z"
   },
   {
    "player_id": "00-0036275",
-   "summary": "Swift could take on a bigger share of Chicago's backfield if Kyle Monangai's knee injury keeps him out. The MRI result was not known yet, so the size of any increase is unclear.",
+   "summary": "Swift is in line for a bigger share of Chicago's backfield while Kyle Monangai recovers from a sprained MCL. The Bears hope Monangai is back for the playoffs, so Swift could lead the way in the final two regular-season games.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://nfltraderumors.co/bears-concerned-rb-kyle-monangai-could-have-mcl-meniscus-injury/",
-    "https://www.espn.com/nfl/story/_/id/50880467/packers-franklin-adamant-did-not-try-injure-monangai"
+    "https://www.profootballrumors.com/2026/12/bears-rb-kyle-monangai-may-have-meniscus-mcl-damage-nfl-could-discipline-packers-lb-zaire-franklin"
    ],
-   "created_at": "2026-12-26T18:19Z",
-   "expires_at": "2027-01-04T14:00Z"
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-06T14:00Z"
   },
   {
    "player_id": "00-0034827",
@@ -783,6 +736,55 @@
    ],
    "created_at": "2026-12-26T18:19Z",
    "expires_at": "2026-12-28T14:00Z"
+  },
+  {
+   "player_id": "00-0033526",
+   "summary": "Perine started for the injured Chase Brown on Saturday and had 137 rushing yards, 29 receiving yards and two touchdowns. Brown is reported likely to return Thursday against Baltimore, which would put Perine back in a smaller role, though he may have earned more work.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://www.rotowire.com/football/player/samaje-perine-11698",
+    "https://sports.yahoo.com/nfl/articles/samaje-perine-longest-run-zac-004635698.html",
+    "https://www.rotowire.com/football/player/chase-brown-16934"
+   ],
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-01T14:00Z"
+  },
+  {
+   "player_id": "00-0039164",
+   "summary": "Richardson threw four interceptions and lost a fumble Saturday against Cincinnati, and briefly left with a left elbow injury before returning. His coach plans to keep him as the starter in Week 17 at Cleveland. He still ran for 83 yards and a score, but his hold on the job looks weaker.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/plan-colts-qb-anthony-richardson-014828783.html",
+    "https://www.espn.com/nfl/story/_/id/50888793/colts-qb-richardson-keep-trying-turnover-laced-loss"
+   ],
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0037197",
+   "summary": "Detroit lists Pacheco as questionable for Monday night against the Giants with an ankle injury. Sione Vaki is off the injury report after a concussion, so the Lions have another back available if Pacheco sits.",
+   "impact": "unclear",
+   "confidence": "high",
+   "sources": [
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/lions-list-amon-ra-st-brown-as-questionable-for-monday-night"
+   ],
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2026-12-29T14:00Z"
+  },
+  {
+   "player_id": "00-0040930",
+   "summary": "Dallas put Brown on injured reserve with a collarbone injury. Too few games remain for him to return, so his regular season is over.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://nfltraderumors.co/cowboys-announced-three-roster-moves/",
+    "https://www.profootballrumors.com/2026/12/minor-nfl-transactions-12-26-26",
+    "https://sports.yahoo.com/nfl/articles/cowboys-injuries-dallas-looking-pretty-180000180.html"
+   ],
+   "created_at": "2026-12-27T17:35Z",
+   "expires_at": "2027-01-06T14:00Z"
   }
  ]
 }
