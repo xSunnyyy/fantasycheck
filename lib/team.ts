@@ -1,10 +1,14 @@
 // The rules behind My Team. No imports that run, so `npm test` can load this file directly.
+import type { Stats } from "./score";
 export type Slot = "QB" | "RB" | "WR" | "TE" | "FLEX" | "SFLEX" | "K" | "DST";
 /** Locks and the opponent belong to one week, named by `when` ("2026-16"), and are ignored after it. */
 export type Locks = { when: string; in: string[]; out: string[] };
 export type Scoring = "std" | "half" | "ppr";
 /** One fantasy team. `teams` is how many teams its league has. */
-export type Saved = { version: 1; name?: string; scoring?: Scoring; teams: number; slots: Record<Slot, number>; players: string[]; taken?: string[]; locks?: Locks; opponent?: { when: string; players: string[]; name?: string } };
+export type Saved = { version: 1; name?: string; scoring?: Scoring; rules?: Rules; teams: number; slots: Record<Slot, number>; players: string[]; taken?: string[]; locks?: Locks; opponent?: { when: string; players: string[]; name?: string } };
+/** What a league pays, where it differs from the site's own scoring. Yards are yards per point. */
+export type Rules = Partial<Record<Rule, number>>;
+export type Rule = "pass_yds" | "pass_td" | "int" | "yds" | "td" | "lost" | "rec";
 /** Everything this browser stores: one team per league. */
 export type League = { version: 2; active: number; list: Saved[] };
 /** `points` is null when the player cannot or should not be started this week. `locked` is set once his game starts. */
@@ -14,6 +18,13 @@ export const SLOTS: Record<Slot, { label: string; takes: string[]; most: number 
   QB: { label: "QB", takes: ["QB"], most: 3 }, RB: { label: "RB", takes: ["RB"], most: 5 }, WR: { label: "WR", takes: ["WR"], most: 5 }, TE: { label: "TE", takes: ["TE"], most: 3 },
   FLEX: { label: "Flex (RB, WR, TE)", takes: ["RB", "WR", "TE"], most: 5 }, SFLEX: { label: "Superflex", takes: ["QB", "RB", "WR", "TE"], most: 2 },
   K: { label: "K", takes: ["K"], most: 2 }, DST: { label: "DST", takes: ["DST"], most: 2 },
+};
+/** Each rule, what the site's own scoring pays, and the usual choices. */
+export const RULES: Record<Rule, { label: string; usual: number; choices: number[] }> = {
+  pass_td: { label: "Passing touchdown", usual: 4, choices: [3, 4, 5, 6] }, pass_yds: { label: "Passing yards per point", usual: 25, choices: [20, 25, 30, 40, 50] },
+  int: { label: "Interception thrown", usual: -2, choices: [0, -1, -1.5, -2, -3, -4] }, td: { label: "Rushing or receiving touchdown", usual: 6, choices: [3, 4, 5, 6] },
+  yds: { label: "Rushing or receiving yards per point", usual: 10, choices: [10, 15, 20, 25] }, lost: { label: "Fumble lost", usual: -2, choices: [0, -1, -2, -3, -4] },
+  rec: { label: "Extra per catch, tight ends", usual: 0, choices: [0, 0.25, 0.5, 0.75, 1] },
 };
 export const EMPTY: Saved = { version: 1, teams: 12, slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 1, SFLEX: 0, K: 1, DST: 1 }, players: [] };
 const MOST_PLAYERS = 60;
@@ -39,10 +50,11 @@ export function parseTeam(text: string): Saved {
   if (!whole(t.teams, 4, 20) || !(Object.keys(SLOTS) as Slot[]).every((s) => whole(slots[s], 0, SLOTS[s].most))) throw new Error("The file’s league settings are out of range, so nothing was changed.");
   // These are extras, so a damaged one is dropped rather than losing the team.
   const { taken, locks, opponent, scoring } = t;
+  const rules = Object.fromEntries((Object.keys(RULES) as Rule[]).flatMap((r) => { const v = t.rules?.[r]; return v !== undefined && v !== RULES[r].usual && RULES[r].choices.includes(v) ? [[r, v]] : []; }));
   const name = (n: unknown) => (typeof n === "string" && n ? { name: n.slice(0, NAME_LENGTH) } : {});
   const week = (when: unknown) => typeof when === "string" && /^\d{4}-\d{1,2}$/.test(when);
   return {
-    version: 1, ...name(t.name), ...(scoring === "std" || scoring === "half" || scoring === "ppr" ? { scoring } : {}), teams: t.teams!, players: [...new Set(t.players)],
+    version: 1, ...name(t.name), ...(scoring === "std" || scoring === "half" || scoring === "ppr" ? { scoring } : {}), ...(Object.keys(rules).length ? { rules } : {}), teams: t.teams!, players: [...new Set(t.players)],
     ...(ids(taken, MOST_TAKEN) && taken.length ? { taken: [...new Set(taken)] } : {}),
     ...(locks && week(locks.when) && ids(locks.in, MOST_PLAYERS) && ids(locks.out, MOST_PLAYERS) ? { locks: { when: locks.when, in: locks.in, out: locks.out } } : {}),
     ...(opponent && week(opponent.when) && ids(opponent.players, MOST_PLAYERS) ? { opponent: { when: opponent.when, players: [...new Set(opponent.players)], ...name(opponent.name) } } : {}),
@@ -58,6 +70,22 @@ export function parseLeague(text: string): League & { lost: number } {
   const list = raw.list.slice(0, MOST_TEAMS).flatMap((t) => { try { return [parseTeam(JSON.stringify(t))]; } catch { return []; } });
   if (!list.length) throw new Error("No teams found.");
   return { version: 2, active: Number.isInteger(raw.active) && raw.active! >= 0 && raw.active! < list.length ? raw.active! : 0, list, lost: Math.min(raw.list.length, MOST_TEAMS) - list.length };
+}
+
+/** Points a league's own rules add to the site's scoring for these stats. */
+export const extra = (rules: Rules, stats: Stats, position: string) => (Object.keys(rules) as Rule[]).reduce((sum, r) => {
+  const each = r === "pass_yds" || r === "yds" ? 1 / rules[r]! - 1 / RULES[r].usual : r === "rec" && position !== "TE" ? 0 : rules[r]! - RULES[r].usual;
+  return sum + each * (stats[r] ?? 0);
+}, 0);
+type Three = [number, number, number];
+/** A projection under a league's own rules. Its range grows or shrinks with it. */
+export function reproject<T extends { position: string; points: Three; low?: Three; high?: Three; stats?: Stats }>(row: T, rules: Rules): T {
+  const more = row.stats ? extra(rules, row.stats, row.position) : 0;
+  if (!more) return row;
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  const points = row.points.map((p) => tenth(Math.max(0, p + more))) as Three;
+  const stretch = (ends?: Three) => ends?.map((v, i) => (row.points[i] > 0 ? tenth((v * points[i]) / row.points[i]) : v)) as Three | undefined;
+  return { ...row, points, ...(row.low && { low: stretch(row.low), high: stretch(row.high) }) };
 }
 
 export const teamName = (t: Saved, at: number) => t.name?.trim() || `Team ${at + 1}`;

@@ -8,8 +8,10 @@ export type Box = {
   scoringPlays?: { id: string; text: string; type: { text: string }; team: { id: string } }[];
   drives?: { previous?: { plays?: Play[] }[]; current?: { plays?: Play[] } };
 };
-/** [standard, half PPR, PPR], by ESPN player ID, plus "home" and "away" for the defenses. */
-export type Scores = Record<string, [number, number, number]>;
+/** Stats a league can score its own way. `yds` and `td` are rushing plus receiving. The pipeline projects the same ones. */
+export type Stats = Partial<Record<"pass_yds" | "pass_td" | "int" | "yds" | "td" | "lost" | "rec", number>>;
+/** By ESPN player ID, plus "home" and "away" for the defenses. `points` is [standard, half PPR, PPR]. */
+export type Scores = Record<string, { points: [number, number, number]; stats: Stats }>;
 
 const TIERS = [[0, 10], [6, 7], [13, 4], [20, 1], [27, 0], [34, -1], [Infinity, -4]];
 /** Scoring plays leave the suffix off some names. */
@@ -30,13 +32,15 @@ export function score(box: Box): Scores {
       const twos = has(`(${s.name} Run for Two-Point`) + has(`(${s.name} Pass to `) + has(` Pass to ${s.name} for Two-Point`);
       const recovered = texts.filter((t) => t.startsWith(s.name) && /Fumble (Return|Recovery)/.test(t)).length;
       const long = texts.reduce((sum, t) => { const yards = t.startsWith(`${s.name} `) && /^ (\d+) Yd Field Goal/.exec(t.slice(s.name.length))?.[1]; return sum + (!yards || +yards < 40 ? 0 : +yards < 50 ? 1 : 2); }, 0);
-      const standard = n("passing passingYards") * 0.04 + n("passing passingTouchdowns") * 4 - n("passing interceptions") * 2
-        + (n("rushing rushingYards") + n("receiving receivingYards")) * 0.1
-        + (n("rushing rushingTouchdowns") + n("receiving receivingTouchdowns") + n("kickReturns kickReturnTouchdowns") + n("puntReturns puntReturnTouchdowns") + recovered) * 6
-        + twos * 2 - n("fumbles fumblesLost") * 2
+      const stats = {
+        pass_yds: n("passing passingYards"), pass_td: n("passing passingTouchdowns"), int: n("passing interceptions"), lost: n("fumbles fumblesLost"),
+        yds: n("rushing rushingYards") + n("receiving receivingYards"), td: n("rushing rushingTouchdowns") + n("receiving receivingTouchdowns"), rec: n("receiving receptions"),
+      };
+      const standard = stats.pass_yds * 0.04 + stats.pass_td * 4 - stats.int * 2 + stats.yds * 0.1
+        + (stats.td + n("kickReturns kickReturnTouchdowns") + n("puntReturns puntReturnTouchdowns") + recovered) * 6
+        + twos * 2 - stats.lost * 2
         + n("kicking fieldGoalsMade/fieldGoalAttempts") * 3 + long + n("kicking extraPointsMade/extraPointAttempts");
-      const catches = n("receiving receptions");
-      out[id] = [round(standard), round(standard + catches / 2), round(standard + catches)];
+      out[id] = { points: [round(standard), round(standard + stats.rec / 2), round(standard + stats.rec)], stats };
     }
   }
   const sides = box.header.competitions[0].competitors;
@@ -57,7 +61,7 @@ export function score(box: Box): Scores {
     const lost = n("fumblesLost") - count((p) => /FUMBLES.*out of bounds in End Zone, Touchback/.test(p.text ?? "")); // lost, but no one recovered it
     const allowed = Number(other.score ?? 0);
     const points = TIERS.find(([most]) => allowed <= most)![1] + sacks + 2 * (n("interceptions") + lost + safeties + blocks) + 6 * touchdowns;
-    out[side.homeAway] = [points, points, points];
+    out[side.homeAway] = { points: [points, points, points], stats: {} };
   }
   return out;
 }

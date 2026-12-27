@@ -52,6 +52,13 @@ YARDS = {"QB": ("passing_yards", "rushing_yards"), "RB": ("rushing_yards", "rece
 SCORES = {"QB": ("passing_tds", "rushing_tds"), "RB": ("rushing_tds", "receiving_tds")}
 
 
+# Stats that custom league rules can score differently. A quarterback's catches are too rare to project.
+RULE_STATS = {
+    "pass_yds": ("passing_yards",), "pass_td": ("passing_tds",), "int": ("passing_interceptions",),
+    "yds": ("rushing_yards", "receiving_yards"), "td": ("rushing_tds", "receiving_tds"), "lost": ("fumbles_lost",), "rec": ("receptions",),
+}
+PROJECTED = {"QB": ["pass_yds", "pass_td", "int", "yds", "td", "lost"], **dict.fromkeys(("RB", "WR", "TE"), ["yds", "td", "lost", "rec"])}
+
 NO_LINE = {"opp": None, "home": 0.0, "implied": None, "spread": None, "roof": None, "type": "REG"}
 GONE = ("CUT", "RET", "TRD", "TRC", "TRT")  # no longer on the team
 CAN_PLAY = ("ACT", "INA")  # any other roster status means the player cannot play, except as in `unavailable`
@@ -85,6 +92,10 @@ def opportunities(game: dict, position: str) -> float:
 
 def touchdowns(game: dict) -> int:
     return (game["rushing_tds"] or 0) + (game["receiving_tds"] or 0)
+
+
+def stat(game: dict, name: str) -> float:
+    return sum(game.get(c) or 0 for c in RULE_STATS[name])
 
 
 def average(values, weights) -> float:
@@ -155,6 +166,7 @@ class Panel:
                 "red": mean(lambda g: (g["rz_carries"] or 0) + (g[red] or 0)), "air": mean(lambda g: g["air_yards_share"] or 0),
                 "ypo": mean(lambda g: sum(g[c] or 0 for c in YARDS.get(position, CATCHING[0]))) / work,
                 "scored": mean(lambda g: float(touchdowns(g) > 0)), "chances": mean(lambda g: (g["rz_carries"] or 0) + (g["rz_targets"] or 0)),
+                "stats": {k: mean(lambda g: stat(g, k)) for k in PROJECTED[position]},
                 "tpo": mean(lambda g: sum(g[c] or 0 for c in SCORES.get(position, CATCHING[1]))) / work,
             }
         return self.priors[position, season]
@@ -225,6 +237,8 @@ class Panel:
         f["td_games"] = blend(scored, slow, prior["scored"])
         f["td_season"] = blend([float(touchdowns(g) > 0) for g in this_year], np.ones(len(this_year)), prior["scored"])
         f["td_chances"] = blend([(g["rz_carries"] or 0) + (g["rz_targets"] or 0) for g in past], w, prior["chances"])
+        for k in PROJECTED[position]:
+            f[f"stat_{k}"] = blend([stat(g, k) for g in past], slow, prior["stats"][k])
         for i, name in enumerate(FORMATS):
             f[f"opponent_allowed_{name}"] = float(self.opponent(line["opp"], position, key)[i])
         f["implied_points"] = (line["implied"] if line["implied"] is not None else 22.5) - 22.5
@@ -281,6 +295,11 @@ def predict(model: dict, rows: list[dict]) -> np.ndarray:
 
 def apply(model: dict, x: np.ndarray) -> np.ndarray:
     return np.maximum(0.0, model["base"] + (x - np.array(model["center"])) @ np.array(model["slope"]))
+
+
+def project_stats(fits: dict, rows: list[dict]) -> dict[str, np.ndarray]:
+    """Expected stats. A stat without a fit uses the player's own average, because the model did not beat it."""
+    return {k: predict(m, rows) if m else np.array([r[f"stat_{k}"] for r in rows]) for k, m in fits.items()}
 
 
 def ranges(points: np.ndarray, errors: np.ndarray) -> dict:
@@ -523,14 +542,14 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
 
     lines = {p: {k: v[1] for k, v in stats.items()} for p, stats in (props or {}).items()}
 
-    def add(position, player_id, name, team, f, points, spreads, why, td=None):
+    def add(position, player_id, name, team, f, points, spreads, why, td=None, stats=None):
         lows, highs = zip(*(low_high(s, v) for s, v in zip(spreads, points)))
         r1 = lambda values: [round(v, 1) for v in in_order(values)]
         rows.append({
             "id": player_id, "name": name, "position": position, "team": team, "opp": panel.lines[*key, team]["opp"],
             "home": panel.lines[*key, team]["home"], "status": "Out" if player_id in out else f"Plays if {panel.players[backups[player_id]]['name']} sits" if player_id in backups else report.get(player_id),
             "points": r1(points), "low": r1(lows), "high": r1(highs), "games": f["games_before"], "reasons": why,
-            **({"lines": lines[player_id]} if player_id in lines else {}), **({} if td is None else {"td": round(td, 2)}),
+            **({"lines": lines[player_id]} if player_id in lines else {}), **({} if td is None else {"td": round(td, 2)}), **({"stats": stats} if stats else {}),
         })
 
     def project(player_id, position, team, out, use_lines=True):
@@ -540,6 +559,9 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
         points = [f[f"{m['use']}_{s}"] if m["use"] != "model" else float(predict(m["fits"][s], [f])[0]) for s in FORMATS]
         nudged = use_lines and m["use"] == "model" and m.get("props", {}).get("use") and player_id in lines
         return f, points, [float(props_shift(m["props"]["fits"][s], p, line_points(lines[player_id], position, s))) if nudged else 0.0 for s, p in zip(FORMATS, points)]
+
+    def expected_stats(f, position):
+        return {k: round(float(v[0]), 2) for k, v in project_stats(model["weekly"][position].get("stats", {}).get("fits", {}), [f]).items()}
 
     for player_id, spot in roster.items():
         d, team = panel.players.get(player_id), spot["team"]
@@ -559,7 +581,7 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
             listed = ", ".join(f"{lines[player_id][k]:g} {name}" for k, name in LINE_NAMES.items() if k in lines[player_id])
             why = sorted([*why, [round(shift[1], 1), f"DraftKings lines: {listed}"]], key=lambda r: -abs(r[0]))
         t = m["touchdowns"]
-        add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why, float(chance(t["fit"], [f])[0]) if t["use"] == "model" else f[t["use"]])
+        add(position, player_id, d["name"], team, f, points, [m["ranges"][s] for s in FORMATS], why, float(chance(t["fit"], [f])[0]) if t["use"] == "model" else f[t["use"]], expected_stats(f, position))
 
     defenses = defense_points(frames["team_stats"])
     kicks = {p: [((g["season"], g["week"]), g["std"]) for g in d["games"]] for p, d in panel.players.items() if d["position"] == "K"}
@@ -597,8 +619,9 @@ def build(data: Path, model: dict, frames: dict, week_file: dict, previous: dict
     # The backup's points with the regular out, and without him out. His prop lines already expect the bigger role, so the second leaves them out.
     for a in absent:
         for name, gone, use_lines in (("points", out | {a["id"]}, True), ("before", out - {a["id"]}, False)):
-            _, points, shift = project(a["backup"], a["position"], a["team"], gone, use_lines)
+            f, points, shift = project(a["backup"], a["position"], a["team"], gone, use_lines)
             a[name] = None if name == "before" and a["position"] == "QB" else [round(v, 1) for v in in_order([p + v for p, v in zip(points, shift)])]
+            a["stats" if name == "points" else "stats_before"] = expected_stats(f, a["position"])
     # A better player taking the job back is not a backup stepping in.
     absent = [a for a in absent if a["before"] is None or a["before"][1] < project(a["id"], a["position"], a["team"], out - {a["id"]}, False)[1][1]]
     absent += [a for a in previous.get("absent", []) if a["team"] in locked]

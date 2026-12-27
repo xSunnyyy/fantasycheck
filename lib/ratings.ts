@@ -1,4 +1,5 @@
 import { getJson, useLoad } from "./client";
+import type { Stats } from "./score";
 import type { Points } from "./types";
 
 export type Rating = {
@@ -7,9 +8,11 @@ export type Rating = {
   lines?: Partial<Record<keyof typeof LINES, number>>;
   /** Chance of a rushing or receiving touchdown, 0 to 1. */
   td?: number;
+  /** Expected stats, for leagues with their own scoring rules. */
+  stats?: Stats;
 };
 /** A regular who is out or may be, and the teammate who takes his job. `points` is the backup without him, `before` with him playing. */
-export type Absence = { id: string; name: string; position: string; team: string; status: string; backup: string; backup_name: string; points: Points; before: Points | null };
+export type Absence = { id: string; name: string; position: string; team: string; status: string; backup: string; backup_name: string; points: Points; before: Points | null; stats?: Stats; stats_before?: Stats };
 export type Ratings = { season: number; week: number; rows: Rating[]; /** Players who are out and have no projection anyway. */
   unrated_out?: string[];
   absent?: Absence[]; swing?: number | null; before: { season?: number; week?: number; points?: Record<string, Points> } };
@@ -23,6 +26,8 @@ export type Props = {
 };
 export type Test = { name: string; miss: number; order: number | null };
 export type PositionModel = {
+  /** Custom scoring on one example rule: average miss without and with the adjustment. */
+  stats?: { example: string; miss: [number, number]; inside: number };
   used: string; groups?: string[]; dropped?: string[]; tests: Test[]; seasons: [number, number]; inside?: number; judged?: number;
   expert?: Record<string, number> | null; adp_order?: number; rookie_miss?: number | null; rookies_tested?: number; props?: Props;
   /** Average miss and lean in bad-weather games, without and with weather. */

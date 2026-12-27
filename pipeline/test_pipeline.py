@@ -449,6 +449,24 @@ def test_the_model_is_used_only_when_it_wins_on_both_measures():
     assert backtest.verdict({"model": [(5.0, 0.3)], "a": [(5.5, 0.31)], "b": [(9.0, 0.1)]}, labels)[0] == "a"
 
 
+def test_custom_rules_use_projected_stats_and_ignore_later_seasons():
+    rng = np.random.default_rng(3)
+
+    def season(year, lift):
+        rows = []
+        for i in range(120):
+            catches = float(rng.uniform(1, 8))
+            rows.append({c: float(rng.normal()) for c in ratings.columns(["production"], "half")} | {f"stat_{k}": 1.0 for k in ratings.PROJECTED["TE"]} | {"stat_rec": catches}
+                        | {f"y_{k}": 1.0 for k in ratings.PROJECTED["TE"]} | {"y_rec": catches * lift, "y_half": 5 + catches * lift, "rank": 0, "season": year, "week": i % 6})
+        return rows
+
+    rows = {y: season(y, 1.0) for y in (2022, 2023, 2024)}
+    test = lambda data: backtest.stats_test("TE", data, [2024], {2024: ["production"]}, ["production"], [np.array([r["y_half"] for r in rows[2024]])])
+    found = test(rows)
+    assert found["miss"][1] < 0.5 < found["miss"][0]
+    assert test(rows | {2025: season(2025, -3.0)})["miss"] == found["miss"]
+
+
 def test_backtest_choices_ignore_later_seasons():
     rng = np.random.default_rng(1)
     def seasons(trap):

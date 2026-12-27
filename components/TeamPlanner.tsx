@@ -5,7 +5,7 @@ import { FORMAT_INDEX, FORMATS, useFormat, usePlayers, type Format } from "@/lib
 import { expected, outlook, useLive, type Now } from "@/lib/live";
 import { useNotes } from "@/lib/news";
 import { percent, useRatings, type Rating } from "@/lib/ratings";
-import { bestLineup, byeWeeks, CLOSE, EMPTY, likelyTaken, MOST_TEAMS, NAME_LENGTH, parseLeague, parseTeam, pickups, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Saved, type Slot } from "@/lib/team";
+import { bestLineup, byeWeeks, CLOSE, EMPTY, extra, likelyTaken, MOST_TEAMS, NAME_LENGTH, parseLeague, parseTeam, pickups, reproject, RULES, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Rule, type Rules, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
 import { AHEAD_HELP, Opponent, useAhead } from "./Ahead";
 import { Head, Loading, Segments, Select } from "./Controls";
@@ -100,11 +100,17 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   };
   const several = league.list.length > 1;
   const title = teamName(saved, league.active);
+  const changed = Object.keys(saved.rules ?? {}) as Rule[];
   const f = FORMAT_INDEX[format];
-  const { rows, absent = [] } = ratings.data;
+  /** Every projection, under this league's own rules. */
+  const under = (rules: Rules = {}) => ({
+    rows: ratings.data!.rows.map((r) => reproject(r, rules)),
+    absent: (ratings.data!.absent ?? []).map((a) => ({ ...reproject(a, rules), before: a.before && reproject({ position: a.position, points: a.before, stats: a.stats_before }, rules).points })),
+  });
+  const { rows, absent } = under(saved.rules);
   const { games, byes, week: now, season } = week.data;
   const when = `${season}-${now}`;
-  const describe = (id: string, f: number): Member => {
+  const describe = (id: string, f: number, rows: Rating[], rules: Rules = {}): Member => {
     const player = list.data!.find((p) => p.id === id);
     const team = id.startsWith("DST-") ? id.slice(4) : player?.team ?? null;
     const rating = rows.find((r) => r.id === id);
@@ -115,7 +121,11 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const waiting = rating?.status?.startsWith("Plays if");
     const started = !!game && (game.home_score !== null || (game.time_known && Date.parse(game.kickoff) < Date.now()));
     const out = rating ? rating.status === "Out" : !!ratings.data!.unrated_out?.includes(id);
-    const seen = started ? live.of(id, team) : undefined;
+    let seen = started ? live.of(id, team) : undefined;
+    if (seen?.points && position !== "K" && position !== "DST" && Object.keys(rules).length) {
+      const { points, stats } = seen; // without his stats, his points in this league aren't known
+      seen = { ...seen, points: stats ? (points.map((p) => Math.round((p + extra(rules, stats, position)) * 100) / 100) as typeof points) : null };
+    }
     const real = seen?.points && (seen.listed || !out) ? seen : undefined;
     const state = !player && !id.startsWith("DST-") ? "No longer in the data" : !team ? "Not on a roster" : !game ? (bye === now ? "On bye" : "No game this week")
       : out ? "Out" : !rating ? (player?.status && player.status !== "ACT" && ROSTER_STATUS[player.status]) || "Not rated: not an expected regular" : rating.status ?? "";
@@ -128,9 +138,10 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   /** One team's week: its lineup, its opponent and its chance to win. */
   const plan = (t: Saved) => {
     const f = FORMAT_INDEX[t.scoring ?? shared];
+    const { rows } = under(t.rules);
     /** Real points once he is done, and until then the projection, updated while he plays. `kickoff` keeps the original. */
     const settle = (m: Member): Member => ({ ...m, kickoff: m.points, points: m.now ? expected(m.now, f, m.id, m.points ?? 0) : m.points });
-    const projected = t.players.map((id) => describe(id, f));
+    const projected = t.players.map((id) => describe(id, f, rows, t.rules));
     // A started player stays where he was. The first time this page sees that, it assumes he was where the best lineup had him.
     const kept = t.locks?.when === when ? t.locks : { when, in: [], out: [] };
     const lock = (m: Member) => (!m.started ? undefined : kept.in.includes(m.id) ? "in" : kept.out.includes(m.id) ? "out" : undefined);
@@ -141,7 +152,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const total = starters.reduce((n, s) => n + (s.player?.points ?? 0), 0);
     // This week's opponent, whose lineup is typed in.
     const facing = t.opponent?.when === when ? t.opponent : { when, players: [] };
-    const theirs = facing.players.map((id) => settle(describe(id, f)));
+    const theirs = facing.players.map((id) => settle(describe(id, f, rows, t.rules)));
     const size = Object.values(t.slots).reduce((a, b) => a + b, 0);
     const side = (list: Member[]) => list.map((m) => {
       if (m.final || m.points === null || !m.rating || m.kickoff == null) return { points: m.points ?? 0 };
@@ -177,7 +188,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   // Players worth adding: not on either team, not taken, and still to play.
   const taken = new Set([...saved.players, ...(saved.taken ?? []), ...theirs.map((m) => m.id)]);
   const likely = likelyTaken(list.data.filter((p) => p.team && p.games >= 4).map((p) => ({ id: p.id, position: p.position === "FB" ? "RB" : p.position, average: p[format] / p.games })), saved);
-  const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id, f)).filter((m) => !m.started && m.points !== null);
+  const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id, f, rows, saved.rules)).filter((m) => !m.started && m.points !== null);
   const newStarters = new Set(absent.filter((a) => a.status === "Out" && (!a.before || a.points[f] - a.before[f] >= 0.5)).map((a) => a.backup));
   const adds = pickups(members, free, saved.slots).filter((a, i, all) => all.slice(0, i).filter((b) => b.player.position === a.player.position).length < 2).slice(0, 8);
   const alsoNew = free.filter((m) => newStarters.has(m.id) && !adds.some((a) => a.player.id === m.id)).sort((a, b) => b.points! - a.points!).slice(0, 4);
@@ -232,6 +243,18 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
             <Select
               key={s} label={SLOTS[s].label} value={String(saved.slots[s])} options={Array.from({ length: SLOTS[s].most + 1 }, (_, i) => String(i))}
               onChange={(v) => change({ ...saved, slots: { ...saved.slots, [s]: Number(v) } }, "")}
+            />
+          ))}
+        </div>
+      </details>
+      <details>
+        <summary className="min-h-8 cursor-pointer font-semibold">Scoring rules: {changed.length ? `${changed.length} changed` : "usual"}</summary>
+        <p className="mt-1 max-w-[80ch] text-sm text-muted">Set these to match your league. Points per catch follow the Standard, Half PPR or PPR choice at the top of the page. Yardage bonuses, kickers and defenses aren’t covered. Other pages keep the usual rules.</p>
+        <div className="mt-2 flex flex-wrap items-end gap-3">
+          {(Object.keys(RULES) as Rule[]).map((r) => (
+            <Select
+              key={r} label={RULES[r].label} value={String(saved.rules?.[r] ?? RULES[r].usual)} options={RULES[r].choices.map((n): [string, string] => [String(n), String(n).replace("-", "−")])}
+              onChange={(v) => { const { [r]: _, ...rest } = saved.rules ?? {}; const rules = Number(v) === RULES[r].usual ? rest : { ...rest, [r]: Number(v) }; change({ ...saved, rules: Object.keys(rules).length ? rules : undefined }, ""); }}
             />
           ))}
         </div>
@@ -292,6 +315,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               Your highest projected lineup. A typical miss is 4 to 6 points a player, so anyone within {CLOSE} points is marked as a close call.
               {" "}Once a game starts, its players stay where this page had them, so correct any it has wrong. <Link className="link" href="/status#tests">How the ratings tested</Link>
             </p>
+            {changed.length > 0 && <p className="max-w-[80ch] text-sm text-muted">Points on this page use this league’s rules: {changed.map((r) => `${RULES[r].label.toLowerCase()} ${String(saved.rules![r]).replace("-", "−")}`).join(", ")}. Other pages use the usual rules. <a className="link" href="#edit">Change rules</a></p>}
             <LiveNote live={live} />
           </div>
           <div className={`grid grid-cols-[minmax(0,1fr)] gap-7 ${bench.length ? "min-[960px]:grid-cols-2" : ""}`}>
@@ -404,7 +428,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
             {(saved.taken?.length ?? 0) > 0 && (
               <details>
                 <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
-                <ul>{saved.taken!.map((id) => describe(id, f)).map((m) => (
+                <ul>{saved.taken!.map((id) => describe(id, f, rows, saved.rules)).map((m) => (
                   <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={m.position}>
                     <button className="control" aria-label={`${m.name} is available`} onClick={() => change({ ...saved, taken: saved.taken!.filter((p) => p !== m.id) }, `${m.name} is available again.`)}>Available</button>
                   </PlayerLine>

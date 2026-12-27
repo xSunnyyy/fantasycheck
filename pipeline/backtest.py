@@ -159,6 +159,35 @@ def touchdown_test(rows: dict[int, list], tested: list[int], judged: int) -> dic
     }
 
 
+RULES = {"QB": ("6 points per passing touchdown", "pass_td", 2), **dict.fromkeys(("RB", "WR"), ("4 points per rushing or receiving touchdown", "td", -2)), "TE": ("1 extra point per catch", "rec", 1)}
+
+
+def stats_test(position: str, rows: dict[int, list], tested: list[int], groups: dict[int, list[str]], final: list[str], points: list[np.ndarray]) -> dict:
+    """Custom league rules: the half PPR projection plus each projected stat times the change in its rule. Each stat uses the
+    model or the player's own average, whichever had the smaller squared error, and one common rule per position checks the sum."""
+    judged, missed, saved = JUDGED[position], defaultdict(list), {}
+    train = lambda seasons, use, k: ratings.fit([r for s in seasons for r in rows[s]], [*ratings.columns(use, "half"), f"stat_{k}"], f"y_{k}")
+    for s in tested:
+        for k in ratings.PROJECTED[position]:
+            fitted = train([y for y in rows if y < s], groups[s], k)
+            for use, m in (("model", fitted), ("average", None)):
+                saved[s, k, use] = ratings.project_stats({k: m}, rows[s])[k]
+                missed[k, use] += [(p - r[f"y_{k}"]) ** 2 for p, r in zip(saved[s, k, use], rows[s]) if r["rank"] < judged]
+    use = {k: min(("model", "average"), key=lambda u: np.mean(missed[k, u])) for k in ratings.PROJECTED[position]}
+    name, k, change = RULES[position]
+    listed = [r for s in tested for r in rows[s]]
+    keep = np.array([r["rank"] < judged for r in listed])
+    actual = np.array([r["y_half"] + change * r[f"y_{k}"] for r in listed])
+    plain = np.concatenate(points)
+    moved = np.round(np.maximum(0, plain + change * np.concatenate([saved[s, k, use[k]] for s in tested])), 1)
+    spread = ratings.ranges(plain, np.array([r["y_half"] for r in listed]) - plain)
+    within = [low * m / p <= a <= high * m / p for p, m, a in zip(plain, moved, actual) if p > 0 for low, high in [ratings.low_high(spread, p)]]
+    return {
+        "used": use, "fits": {k: train(rows, final, k) if u == "model" else None for k, u in use.items()},
+        "example": name, "miss": [round(float(np.abs(p - actual)[keep].mean()), 2) for p in (plain, moved)], "inside": round(float(np.mean(within)), 2),
+    }
+
+
 LINEUP = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "K": 1, "DST": 1}  # the third WR stands in for a flex
 
 
@@ -267,6 +296,7 @@ def weekly_job(position: str, rows: list[dict], season: int, expert: dict) -> di
     return {
         "samples": results_for(*zip(*starters), spread),
         "use": use, "used": BASELINES.get(use, "Model"), "groups": groups, "dropped": [g for g in GROUPS if g not in groups], "weather": sky, "tests": table, "judged": judged, "props": props, "touchdowns": touchdown_test(by, tested, judged),
+        "stats": stats_test(position, by, tested, {s: [*chosen[s], *sky["kept"]] for s in tested}, groups, points["half"]),
         "seasons": [tested[0], tested[-1]], "inside": inside(*flat["half"]),
         "expert": dict(zip(("model", "expert", "season_avg"), np.mean(versus, axis=0).round(3).tolist())) | {"weeks": len(versus)} if versus else None,
         "fits": {s: ratings.fit(rows, ratings.columns(groups, s), f"y_{s}") for s in FORMATS},
@@ -465,7 +495,7 @@ def main() -> None:
     for (position, key), pool in sorted(pools.items()):
         for rank, (_, p, g) in enumerate(sorted(pool, key=lambda r: (-r[0], r[1]))[:POOL[position]]):
             f = panel.features(p, key, g["team"], starter[*key, g["team"]], None, sky[*key, g["team"]])
-            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank, "lines": lines.get((*key, p)), "scored": float(ratings.touchdowns(g) > 0)} | {f"y_{s}": g[s] for s in FORMATS})
+            rows[position].append(f | {"id": p, "season": key[0], "week": key[1], "rank": rank, "lines": lines.get((*key, p)), "scored": float(ratings.touchdowns(g) > 0)} | {f"y_{s}": g[s] for s in FORMATS} | {f"y_{k}": ratings.stat(g, k) for k in ratings.PROJECTED[position]})
 
     # Kickers and defenses.
     results: dict[str, dict] = {"K": defaultdict(list), "DST": defaultdict(list)}

@@ -186,6 +186,14 @@ export default function StatusPage() {
           <li>Tests use each player’s opening line, so nothing from the game can leak in. Live ratings use the latest line, and a player without one keeps the model’s number.</li>
           <li>Lines come from DraftKings through ESPN’s public but undocumented odds data. If it stops working, the ratings fall back to the model alone.</li>
         </ul>
+        <h3>Your league’s scoring rules</h3>
+        <p className="max-w-[75ch]">
+          In My team, each projection is adjusted by the stats the model expects times what your league pays differently. One common rule per position was tested on the same past seasons, starting from half PPR. Average miss without and with the adjustment:
+        </p>
+        <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5">
+          {Object.entries(model.weekly).filter(([, m]) => m.stats).map(([q, m]) => <li key={q}><strong>{q}</strong>, {m.stats!.example}: {m.stats!.miss.map((n) => n.toFixed(2)).join(" to ")}. The adjusted range held {percent(m.stats!.inside)} of results.</li>)}
+          <li>Other rules use the same method but weren’t each tested. Bonuses for long games, kickers and defenses aren’t covered.</li>
+        </ul>
         <h3>Touchdown chance</h3>
         <p className="max-w-[75ch]">
           The chance that a player runs or catches a touchdown, if he plays. Passing touchdowns don’t count. It uses how often he has scored, his red-zone carries and targets, his workload and snaps, and the points betting lines expect from his team.

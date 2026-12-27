@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { getJson } from "./client";
-import { score, update, type Box, type Guess, type Scores } from "./score";
+import { score, update, type Box, type Guess, type Scores, type Stats } from "./score";
 import { toRows, type Game, type Points, type Recorded, type Week } from "./types";
 
 /** A game that has kicked off. `left` is the share of regulation still to play. */
 export type GameNow = { state: "live" | "final"; home: number; away: number; clock: string; left: number };
-/** A player's real points. `listed` is false when no box score or result names him, so far. `points` is null when they can't be read. */
-export type Now = { state: "live" | "final"; points: Points | null; clock: string; left: number; listed: boolean; missed: boolean };
+/** A player's real points. `stats` is missing when only his published points are known. `listed` is false when no box score or result names him, so far. `points` is null when they can't be read. */
+export type Now = { state: "live" | "final"; points: Points | null; stats?: Stats; clock: string; left: number; listed: boolean; missed: boolean };
 /** `read` is when ESPN was last read, and null if these numbers didn't need it. */
 export type Live = { games: Record<string, GameNow>; of: (id: string, team: string | null | undefined) => Now | undefined; read: string | null; failed: boolean };
 
@@ -79,17 +79,17 @@ async function look(teams: string[] | null, unrated: boolean): Promise<[Live, nu
   }));
 
   const byPlayer = new Map<string, Scores[string]>();
-  for (const { scores } of boxes.values()) for (const [id, points] of Object.entries(scores)) if (ids[id]) byPlayer.set(ids[id], points);
+  for (const { scores } of boxes.values()) for (const [id, line] of Object.entries(scores)) if (ids[id]) byPlayer.set(ids[id], line);
   const of: Live["of"] = (id, team) => {
     const done = results.get(id);
-    if (done) return { state: "final", points: done.actual ?? [0, 0, 0], clock: "Final", left: 0, listed: done.actual !== null, missed: done.actual === null };
+    if (done) return { state: "final", points: done.actual ?? [0, 0, 0], stats: done.actual ? byPlayer.get(id)?.stats : {}, clock: "Final", left: 0, listed: done.actual !== null, missed: done.actual === null };
     const game = week.games.find((g) => g.home === team || g.away === team);
     const now = game && games[game.id];
     if (!now) return undefined;
     const box = boxes.get(game.id)?.scores;
     const line = id.startsWith("DST-") ? box?.[game.home === team ? "home" : "away"] : byPlayer.get(id);
     // Someone whose ESPN ID is known but who isn't in the box score has done nothing that scores.
-    return { state: now.state, clock: now.clock, left: now.left, points: line ?? (box && known.has(id) ? [0, 0, 0] : null), listed: !!line, missed: false };
+    return { state: now.state, clock: now.clock, left: now.left, points: line?.points ?? (box && known.has(id) ? [0, 0, 0] : null), stats: line?.stats ?? {}, listed: !!line, missed: false };
   };
   const next = Math.min(...week.games.filter((g) => g.home_score === null && !(g.id in games)).map((g) => Math.max(EVERY, Date.parse(g.kickoff) - Date.now())));
   const wait = failed || Object.values(games).some((g) => g.state === "live") ? EVERY : next;
