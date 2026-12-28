@@ -5,7 +5,7 @@ import { FORMAT_INDEX, FORMATS, useFormat, usePlayers, type Format } from "@/lib
 import { expected, outlook, useLive, type Now } from "@/lib/live";
 import { useNotes } from "@/lib/news";
 import { percent, useRatings, type Rating } from "@/lib/ratings";
-import { bestLineup, byeWeeks, CLOSE, EMPTY, extra, likelyTaken, MOST_TEAMS, NAME_LENGTH, ordinal, parseLeague, parseTeam, pickups, reproject, RULES, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Rule, type Rules, type Saved, type Slot } from "@/lib/team";
+import { bestLineup, byeWeeks, CLOSE, EMPTY, extra, likelyTaken, MOST_TEAMS, moves, NAME_LENGTH, ordinal, parseLeague, parseTeam, pickups, reproject, RULES, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Rule, type Rules, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
 import { AHEAD_HELP, Opponent, useAhead } from "./Ahead";
 import { Head, Loading, Segments, Select } from "./Controls";
@@ -165,12 +165,14 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const ours = starters.flatMap((s) => (s.player ? [s.player] : []));
     const settled = [...ours, ...theirs].every((m) => m.final || m.points === null);
     const chance = swing && members.length && (t.sleeper ? theirs.length : theirs.length === size) ? winChance(side(ours), side(theirs), swing) : null;
+    // What to change in Sleeper, where the lineup is set. Null when it isn't known.
+    const todo = t.sleeper && t.locks?.when === when ? moves(members, t.locks.in, t.slots) : null;
     const full = t.sleeper ? theirs.length > 0 : theirs.length === size; // a Sleeper opponent can leave a spot empty
-    return { full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done: ours.length > 0 && ours.every((m) => m.final || m.points === null) && ours.some((m) => m.final), scored: sofar(ours), against: sofar(theirs), odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
+    return { todo, full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done: ours.length > 0 && ours.every((m) => m.final || m.points === null) && ours.some((m) => m.final), scored: sofar(ours), against: sofar(theirs), odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
   };
   const swing = ratings.data.swing;
   const plans = league.list.map(plan);
-  const { full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done, scored, against, odds } = plans[league.active];
+  const { todo, full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done, scored, against, odds } = plans[league.active];
   const face = (players: string[], done: string) => change({ ...saved, opponent: { ...facing, players } }, done);
   const move = (m: Member) => change({ ...saved, locks: { when, in: m.locked === "in" ? locks.in.filter((p) => p !== m.id) : [...locks.in, m.id], out: m.locked === "in" ? [...locks.out, m.id] : locks.out.filter((p) => p !== m.id) } }, "");
   // Everyone who is out or might be: who takes his spot here, and who takes his job on his own team.
@@ -313,6 +315,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 <span className="font-bold [overflow-wrap:anywhere]">{teamName(league.list[i], i)}</span>
                 <span className="text-[13px] [overflow-wrap:anywhere]">{!p.members.length ? "No players yet" : p.odds !== null ? `${percent(p.odds)} to win${rival ? ` vs ${rival}` : ""}` : rival ? `vs ${rival}` : "No opponent yet"}</span>
                 {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.full && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} {p.done ? "final" : "projected"}</span>}
+                {!!p.todo?.length && <span className="text-[13px] font-bold">{p.todo.length} {p.todo.length === 1 ? "move" : "moves"} to make</span>}
               </button>
             );
           })}
@@ -384,6 +387,35 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. While games are on, it uses points so far and the time left, which hasn’t been tested the way the kickoff number has. {saved.sleeper ? "Theirs is the lineup set on Sleeper, and yours is your best one until games start." : "Their lineup clears each week."} <Link className="link" href="/status#tests">How it tested</Link></p>
             </section>
           </div>
+          {saved.sleeper && members.length > 0 && (
+            <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h2>Moves to make</h2><p className="text-sm text-muted">Make these in the Sleeper app. This page can’t change your team.</p></div>
+                <div className="flex gap-2.5"><a className="control flex items-center" href={`https://sleeper.com/leagues/${saved.sleeper.league}`} target="_blank" rel="noreferrer">Open Sleeper</a><button className="control" onClick={sync}>Sync now</button></div>
+              </div>
+              {!todo ? <p>Sleeper has no lineup for you this week, so there’s nothing to compare.</p> : (todo.length > 0 || (adds.length > 0 && members.some((m) => !m.started))) ? (
+                <ul className="grid gap-x-10 min-[960px]:grid-cols-2 min-[960px]:[&>li:nth-child(2)]:border-t-0">
+                  {todo.map(({ start, sit, gain }) => {
+                    const why = sit && sit.points === null ? (sit.note.split(",")[0] || "can’t play").replace(/^./, (c) => c.toLowerCase()) : null;
+                    const m = (start ?? sit)!;
+                    return (
+                      <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={!start ? <strong className="text-warn">Bench: {why}, and no one on your team can fill his spot</strong> : <>
+                        Start{sit ? <> over <strong className="text-ink">{sit.name}</strong>{why ? <strong className="text-warn">, {why}</strong> : ` (${sit.points!.toFixed(1)})`}</> : <strong className="text-warn"> in your open spot</strong>}. {m.position}, {m.points!.toFixed(1)} projected.
+                        {sit && !why && gain < CLOSE && <span className="block">Close call, so either is fine.</span>}</>}>
+                        {start ? <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span> : <span className="pill down">Bench</span>}
+                      </PlayerLine>
+                    );
+                  })}
+                  {adds.slice(0, 1).map(({ player: p, gain, over }) => (
+                    <PlayerLine key={p.id} team={p.team} id={p.id} name={p.name} detail={<>Pick up{over ? <> and start over <strong className="text-ink">{over.name}</strong> ({(over.points ?? 0).toFixed(1)})</> : " for your empty spot"}. {p.position}, {p.points!.toFixed(1)} projected.</>}>
+                      <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span>
+                    </PlayerLine>
+                  ))}
+                </ul>
+              ) : <p>{members.every((m) => m.started || m.points === null) ? "Every game has started, so there’s nothing left to change this week." : "Nothing to change. Your Sleeper lineup is already your best one."}</p>}
+              {!!todo?.length && <p className="text-sm text-muted">{todo.some((m) => m.start) && <>Lineup changes add <strong>{todo.reduce((n, m) => n + m.gain, 0).toFixed(1)}</strong> projected points in all (Estimate). </>}{adds.length > 0 && todo.some((m) => m.start) && "The pickup’s gain is on top of those. "}Players whose games have started are left alone.</p>}
+            </section>
+          )}
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <h2>Who steps in</h2>
             {missing.length === 0 ? <p>None of your rated players is out, questionable or missing practice.</p> : (
@@ -421,9 +453,9 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
             )}
             <p className="text-sm text-muted">From official injury reports, players ESPN lists as out, rosters, depth charts and the inactives named 90 minutes before kickoff, as of the last update. The backup is his team’s most-used healthy player behind him. All projections are Estimates.</p>
           </section>
-          <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
+          {!saved.sleeper && <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
             <h2>Pickups that would help this week</h2>
-            {adds.length === 0 ? <p>No {saved.sleeper ? "available " : everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
+            {adds.length === 0 ? <p>No {everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
               <ul className="grid gap-x-10 min-[960px]:grid-cols-2 min-[960px]:[&>li:nth-child(2)]:border-t-0">
                 {adds.map(({ player: p, gain, over }) => {
                   const next = later.ahead?.(p.team, p.position, 1)[0];
@@ -434,15 +466,15 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                       {(newStarters.has(p.id) || strength.some((s) => s.position === p.position && s.verdict === "Weak")) && <span className="mt-1 flex flex-wrap gap-1.5">{newStarters.has(p.id) && <span className="pill up">New starter</span>}{strength.some((s) => s.position === p.position && s.verdict === "Weak") && <span className="pill">Your weak spot</span>}</span>}
                     </>}>
                       <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span>
-                      {!saved.sleeper && <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>}
+                      <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>
                     </PlayerLine>
                   );
                 })}
               </ul>
             )}
             {alsoNew.length > 0 && <p><strong className="font-semibold">Also starting now because someone is out:</strong> {alsoNew.map((m, i) => <span key={m.id}>{i > 0 && ", "}<Link className="link" href={`/player?id=${m.id}`}>{m.name}</Link> ({m.position}, {m.points!.toFixed(1)})</span>)}. They wouldn’t improve your lineup this week.</p>}
-            {!saved.sleeper && <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>}
-            {!saved.sleeper && (saved.taken?.length ?? 0) > 0 && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>
+            {(saved.taken?.length ?? 0) > 0 && (
               <details>
                 <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
                 <ul>{saved.taken!.map((id) => describe(id, f, rows, saved.rules)).map((m) => (
@@ -452,8 +484,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 ))}</ul>
               </details>
             )}
-            <p className="text-sm text-muted">The + is how much your projected total would rise. {saved.sleeper ? "Everyone on a team in your Sleeper league is left out." : `This site can’t see your league, so it hides the best season averages, enough to fill ${saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.`}</p>
-          </section>
+            <p className="text-sm text-muted">The + is how much your projected total would rise. This site can’t see your league, so it hides the best season averages, enough to fill {saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.</p>
+          </section>}
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <h2>Weeks ahead</h2>
             {later.ahead && weeksAhead.length > 0 ? (

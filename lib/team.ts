@@ -119,6 +119,27 @@ export function swapIn<T extends Entry>(from: T[], to: T[], slots: Saved["slots"
   return ids(to).filter((p) => !had.has(p.id));
 }
 
+export type Move<T> = { start: T | null; sit: T | null; gain: number };
+
+/** Lineup changes that turn the lineup someone has set into the best one. Each is legal on its own, made in this order. `start` is null when no one can replace a player who is out, and `sit` is null when a spot is open. */
+export function moves<T extends Entry>(players: T[], set: string[], slots: Saved["slots"]): Move<T>[] {
+  const best = bestLineup(players, slots).starters.flatMap((s) => (s.player ? [s.player] : []));
+  let now = players.filter((p) => set.includes(p.id));
+  const most = (a: T, b: T) => (b.points ?? -1) - (a.points ?? -1);
+  const sits = now.filter((p) => !best.includes(p)).sort(most).reverse();
+  const legal = (list: T[]) => bestLineup(list.map((p) => ({ ...p, points: 1, locked: undefined })), slots).bench.length === 0;
+  const out: Move<T>[] = [];
+  for (const start of best.filter((p) => !set.includes(p.id)).sort(most)) {
+    const swap = (p: T) => [...now.filter((q) => q !== p), start];
+    const fits = sits.filter((p) => legal(swap(p)));
+    const sit = (legal([...now, start]) ? undefined : fits.find((p) => p.position === start.position) ?? fits[0]) ?? null;
+    if (sit) { now = swap(sit); sits.splice(sits.indexOf(sit), 1); } else now = [...now, start];
+    out.push({ start, sit, gain: (start.points ?? 0) - (sit?.points ?? 0) });
+  }
+  // Anyone left was replaced by a player listed above, unless he can't play.
+  return [...out, ...sits.filter((p) => p.points === null).map((sit) => ({ start: null, sit, gain: 0 }))];
+}
+
 const empty = (players: Entry[], slots: Saved["slots"]) => bestLineup(players, slots).starters.filter((s) => !s.player).length;
 
 /** Weeks still to come with someone on bye, and how many more slots than usual that leaves empty. */
