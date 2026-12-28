@@ -12,6 +12,7 @@ import { Head, Loading, Segments, Select } from "./Controls";
 import { NOTE_HELP, NoteList } from "./News";
 import PlayerSearch from "./PlayerSearch";
 import { Clock, Field, LiveNote, PlayerLine, Score, Who } from "./Projection";
+import { Connect, Connection, leagueName, linkKey, useSleeper } from "./Sleeper";
 import Team from "./Team";
 
 const KEY = "my-team";
@@ -82,6 +83,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const [everyone, setEveryone] = useState(false);
   const later = useAhead(format);
   const week = { data: later.week, failed: later.failed };
+  const [synced, sync] = useSleeper(league.list, week.data?.season, week.data?.week, () => { try { return parseLeague(localStorage.getItem(KEY) ?? ""); } catch { return null; } }, (l) => { setShared(l.list[l.active].scoring ?? format); return store(l); });
   // Every team with a player here, in any of the leagues or their opponents.
   const mine = new Set(league.list.flatMap((t) => [...t.players, ...(t.opponent?.players ?? [])]));
   const live = useLive([...new Set([...(list.data ?? []).flatMap((p) => (mine.has(p.id) && p.team) || []), ...[...mine].flatMap((id) => (id.startsWith("DST-") ? id.slice(4) : []))])].sort(), true);
@@ -95,8 +97,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     setShared(league.list[active].scoring ?? format); // other pages follow the team on show
   };
   const add = () => {
-    put({ ...league, active: league.list.length, list: [...league.list.map((t) => ({ ...t, scoring: t.scoring ?? shared })), { ...EMPTY, scoring: format }] }, "Added a team. Name it, then add its players.");
-    requestAnimationFrame(() => { document.getElementById("team-name")?.focus(); });
+    put({ ...league, active: league.list.length, list: [...league.list.map((t) => ({ ...t, scoring: t.scoring ?? shared })), { ...EMPTY, scoring: format }] }, "Added a team. Connect it to Sleeper, or name it and add its players.");
+    requestAnimationFrame(() => { document.getElementById("sleeper-id")?.focus(); });
   };
   const several = league.list.length > 1;
   const title = teamName(saved, league.active);
@@ -162,12 +164,13 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const sofar = (list: Member[]) => (list.some((m) => m.now) ? list.reduce((n, m) => n + (m.now?.points![f] ?? 0), 0) : undefined);
     const ours = starters.flatMap((s) => (s.player ? [s.player] : []));
     const settled = [...ours, ...theirs].every((m) => m.final || m.points === null);
-    const chance = swing && members.length && theirs.length === size ? winChance(side(ours), side(theirs), swing) : null;
-    return { projected, members, locks, starters, bench, total, facing, theirs, size, settled, done: ours.length > 0 && ours.every((m) => m.final || m.points === null) && ours.some((m) => m.final), scored: sofar(ours), against: sofar(theirs), odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
+    const chance = swing && members.length && (t.sleeper ? theirs.length : theirs.length === size) ? winChance(side(ours), side(theirs), swing) : null;
+    const full = t.sleeper ? theirs.length > 0 : theirs.length === size; // a Sleeper opponent can leave a spot empty
+    return { full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done: ours.length > 0 && ours.every((m) => m.final || m.points === null) && ours.some((m) => m.final), scored: sofar(ours), against: sofar(theirs), odds: chance === null ? null : settled ? chance : Math.min(0.99, Math.max(0.01, chance)) };
   };
   const swing = ratings.data.swing;
   const plans = league.list.map(plan);
-  const { projected, members, locks, starters, bench, total, facing, theirs, size, settled, done, scored, against, odds } = plans[league.active];
+  const { full, projected, members, locks, starters, bench, total, facing, theirs, size, settled, done, scored, against, odds } = plans[league.active];
   const face = (players: string[], done: string) => change({ ...saved, opponent: { ...facing, players } }, done);
   const move = (m: Member) => change({ ...saved, locks: { when, in: m.locked === "in" ? locks.in.filter((p) => p !== m.id) : [...locks.in, m.id], out: m.locked === "in" ? [...locks.out, m.id] : locks.out.filter((p) => p !== m.id) } }, "");
   // Everyone who is out or might be: who takes his spot here, and who takes his job on his own team.
@@ -187,7 +190,8 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
 
   // Players worth adding: not on either team, not taken, and still to play.
   const taken = new Set([...saved.players, ...(saved.taken ?? []), ...theirs.map((m) => m.id)]);
-  const likely = likelyTaken(list.data.filter((p) => p.team && p.games >= 4).map((p) => ({ id: p.id, position: p.position === "FB" ? "RB" : p.position, average: p[format] / p.games })), saved);
+  // A connected league says exactly who is taken.
+  const likely = saved.sleeper ? new Set<string>() : likelyTaken(list.data.filter((p) => p.team && p.games >= 4).map((p) => ({ id: p.id, position: p.position === "FB" ? "RB" : p.position, average: p[format] / p.games })), saved);
   const free = rows.filter((r) => !taken.has(r.id) && (everyone || !likely.has(r.id))).map((r) => describe(r.id, f, rows, saved.rules)).filter((m) => !m.started && m.points !== null);
   const newStarters = new Set(absent.filter((a) => a.status === "Out" && (!a.before || a.points[f] - a.before[f] >= 0.5)).map((a) => a.backup));
   const adds = pickups(members, free, saved.slots).filter((a, i, all) => all.slice(0, i).filter((b) => b.player.position === a.player.position).length < 2).slice(0, 8);
@@ -217,25 +221,30 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
     const note = m.out ? m.note.replace(/^Out(, )?/, "") : m.note; // the bench already tags him Out
     const notes = [extra, ...promoted(m.id), note && note[0].toUpperCase() + note.slice(1)].filter(Boolean);
     return <>{[slot !== m.position && m.position, m.rating && `${m.rating.home < 0 ? "at" : "vs"} ${m.rating.opp}`].filter(Boolean).join(" ")}<Clock now={m.now} />{notes.map((t) => <span key={t} className="block font-semibold text-warn">{t}</span>)}
-      {m.locked && <button className="link block min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
+      {m.locked && !saved.sleeper && <button className="link block min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
   };
   const upcoming = Object.values(byes).some((w) => w >= now);
   const manage = (
     <section id="edit" className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
       <div><h2>Edit {several ? title : "team"}</h2><p className="mt-1 text-sm text-muted">Saved only in this browser. Export a copy to back it up or move it to another device.{several && " Export and Import cover this team only."}</p></div>
+      {saved.sleeper ? <Connection link={saved.sleeper} state={synced[linkKey(saved.sleeper)]} onSync={sync} onLeave={() => change({ ...saved, sleeper: undefined }, `${title} no longer follows Sleeper. Its players and settings stay as they were.`)} />
+        : <Connect key={league.active} season={season} taken={league.list.flatMap((t) => (t.sleeper ? [linkKey(t.sleeper)] : []))} onPick={({ league: id, roster, name }) => {
+          if (saved.players.length && !confirm(`Replace the ${saved.players.length} players and the settings on ${title} with your Sleeper team?`)) return;
+          change({ ...saved, name: saved.name ?? (leagueName(name) || undefined), sleeper: { league: id, roster } }, "Connected to Sleeper.");
+        }} />}
       <TextBox id="team-name" label="Team name" value={saved.name ?? ""} placeholder={teamName(EMPTY, league.active)} onChange={(name) => change({ ...saved, name: name || undefined }, "")} />
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-64 max-w-full"><PlayerSearch label="Add a player" exclude={saved.players} onPick={(p) => change({ ...saved, players: [...saved.players, p.id] }, `Added ${p.name}.`)} /></div>
+        {!saved.sleeper && <><div className="w-64 max-w-full"><PlayerSearch label="Add a player" exclude={saved.players} onPick={(p) => change({ ...saved, players: [...saved.players, p.id] }, `Added ${p.name}.`)} /></div>
         <Select
           label="Add a defense" value="" options={[["", "Choose a team"], ...Object.keys(TEAM_COLORS).filter((t) => !saved.players.includes(`DST-${t}`)).map((t): [string, string] => [t, t])]}
           onChange={(t) => t && change({ ...saved, players: [...saved.players, `DST-${t}`] }, `Added the ${t} defense.`)}
-        />
+        /></>}
         <button className="control" onClick={exportTeam} disabled={!saved.players.length}>Export</button>
-        <button className="control" onClick={() => file.current?.click()}>Import</button>
+        {!saved.sleeper && <button className="control" onClick={() => file.current?.click()}>Import</button>}
         <input ref={file} type="file" accept=".json,application/json" aria-label="Team file" className="hidden" onChange={(e) => { importTeam(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
       <p role="status" className="min-h-5 text-sm">{message}</p>
-      <details>
+      {!saved.sleeper && <><details>
         <summary className="min-h-8 cursor-pointer font-semibold">League settings: {saved.teams} teams, {Object.values(saved.slots).reduce((a, b) => a + b, 0)} starters</summary>
         <div className="mt-2 flex flex-wrap gap-3">
           <Select label="Teams" value={String(saved.teams)} options={[8, 10, 12, 14, 16].concat([8, 10, 12, 14, 16].includes(saved.teams) ? [] : saved.teams).map(String)} onChange={(v) => change({ ...saved, teams: Number(v) }, "")} />
@@ -253,19 +262,19 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
         <div className="mt-2 flex flex-wrap items-end gap-3">
           {(Object.keys(RULES) as Rule[]).map((r) => (
             <Select
-              key={r} label={RULES[r].label} value={String(saved.rules?.[r] ?? RULES[r].usual)} options={RULES[r].choices.map((n): [string, string] => [String(n), String(n).replace("-", "−")])}
+              key={r} label={RULES[r].label} value={String(saved.rules?.[r] ?? RULES[r].usual)} options={[...new Set([...RULES[r].choices, saved.rules?.[r] ?? RULES[r].usual])].map((n): [string, string] => [String(n), String(n).replace("-", "−")])}
               onChange={(v) => { const { [r]: _, ...rest } = saved.rules ?? {}; const rules = Number(v) === RULES[r].usual ? rest : { ...rest, [r]: Number(v) }; change({ ...saved, rules: Object.keys(rules).length ? rules : undefined }, ""); }}
             />
           ))}
         </div>
-      </details>
+      </details></>}
       {members.length > 0 && (
         <div>
           <h3>Roster ({members.length})</h3>
           <ul className="grid gap-x-10 md:grid-cols-2">
             {members.map((m) => (
               <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={`${m.position}, bye ${m.bye ? `week ${m.bye}` : "not available"}`}>
-                <button className="control" aria-label={`Remove ${m.name}`} onClick={() => change({ ...saved, players: saved.players.filter((p) => p !== m.id) }, `Removed ${m.name}.`)}>Remove</button>
+                {!saved.sleeper && <button className="control" aria-label={`Remove ${m.name}`} onClick={() => change({ ...saved, players: saved.players.filter((p) => p !== m.id) }, `Removed ${m.name}.`)}>Remove</button>}
               </PlayerLine>
             ))}
           </ul>
@@ -284,9 +293,9 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
       <Head title="My team" updated={updated}>
         {members.length > 0 && <a className="control flex items-center" href="#edit">Edit team</a>}
         {league.list.length < MOST_TEAMS ? <button className="control" onClick={add}>Add team</button> : <span className="flex min-h-11 items-center text-sm text-muted">{MOST_TEAMS} teams, the most you can add</span>}
-        <Segments label={several ? `Fantasy scoring for ${title}` : "Fantasy scoring"} value={format} options={Object.entries(FORMATS) as [Format, string][]} onChange={(scoring) => { if (saved.scoring) change({ ...saved, scoring }, ""); setShared(scoring); }} />
+        {!saved.sleeper && <Segments label={several ? `Fantasy scoring for ${title}` : "Fantasy scoring"} value={format} options={Object.entries(FORMATS) as [Format, string][]} onChange={(scoring) => { if (saved.scoring) change({ ...saved, scoring }, ""); setShared(scoring); }} />}
       </Head>
-      <KeepLocks list={league.list} locks={plans.map((p) => p.locks)} save={(list) => store({ ...league, list })} />
+      <KeepLocks list={league.list} locks={plans.map((p, i) => (league.list[i].sleeper ? { when, in: [], out: [] } : p.locks))} save={(list) => store({ ...league, list })} />
       {several && (
         <nav aria-label="Your teams" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 nav:grid-cols-5">
           {plans.map((p, i) => {
@@ -295,7 +304,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               <button key={i} aria-current={i === league.active ? "true" : undefined} onClick={() => open(i)} className={`team-tab grid min-w-0 cursor-pointer content-start gap-0.5 rounded-[20px] px-4 py-3 text-left ${i === league.active ? "on" : "card"}`}>
                 <span className="font-bold [overflow-wrap:anywhere]">{teamName(league.list[i], i)}</span>
                 <span className="text-[13px] [overflow-wrap:anywhere]">{!p.members.length ? "No players yet" : p.odds !== null ? `${percent(p.odds)} to win${rival ? ` vs ${rival}` : ""}` : rival ? `vs ${rival}` : "No opponent yet"}</span>
-                {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.theirs.length === p.size && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} {p.done ? "final" : "projected"}</span>}
+                {p.members.length > 0 && <span className="text-[13px]">{p.total.toFixed(1)}{p.full && ` to ${p.theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}`} {p.done ? "final" : "projected"}</span>}
               </button>
             );
           })}
@@ -313,9 +322,9 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
             }))} />
             <p className="max-w-[80ch] text-sm text-muted">
               Your highest projected lineup. A typical miss is 4 to 6 points a player, so anyone within {CLOSE} points is marked as a close call.
-              {" "}Once a game starts, its players stay where this page had them, so correct any it has wrong. <Link className="link" href="/status#tests">How the ratings tested</Link>
+              {" "}{saved.sleeper ? "Once a game starts, its players count where your Sleeper lineup has them." : "Once a game starts, its players stay where this page had them, so correct any it has wrong."} <Link className="link" href="/status#tests">How the ratings tested</Link>
             </p>
-            {changed.length > 0 && <p className="max-w-[80ch] text-sm text-muted">Points on this page use this league’s rules: {changed.map((r) => `${RULES[r].label.toLowerCase()} ${String(saved.rules![r]).replace("-", "−")}`).join(", ")}. Other pages use the usual rules. <a className="link" href="#edit">Change rules</a></p>}
+            {changed.length > 0 && <p className="max-w-[80ch] text-sm text-muted">Points on this page use this league’s rules: {changed.map((r) => `${RULES[r].label.toLowerCase()} ${String(saved.rules![r]).replace("-", "−")}`).join(", ")}. Other pages use the usual rules. {!saved.sleeper && <a className="link" href="#edit">Change rules</a>}</p>}
             <LiveNote live={live} />
           </div>
           <div className={`grid grid-cols-[minmax(0,1fr)] gap-7 ${bench.length ? "min-[960px]:grid-cols-2" : ""}`}>
@@ -342,10 +351,10 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                   <p>You {total.toFixed(1)}, them {theirs.reduce((n, m) => n + (m.points ?? 0), 0).toFixed(1)}{settled ? "" : " projected"}.{!settled && (scored ?? against) !== undefined && ` So far: you ${(scored ?? 0).toFixed(1)}, them ${(against ?? 0).toFixed(1)}.`}</p>
                 </div>
               )}
-              {!swing ? <p>The chance to win isn’t shown, because it did not test well enough.</p> : theirs.length !== size && (
+              {!swing ? <p>The chance to win isn’t shown, because it did not test well enough.</p> : saved.sleeper ? !full && <p>Sleeper has no opponent’s lineup for you this week.</p> : !full && (
                 <p>{theirs.length === 0 ? `Add the ${size} players your opponent is starting to see your chance to win.` : theirs.length < size ? `Add ${size - theirs.length} more to see your chance to win.` : `That’s ${theirs.length - size} more than the ${size} starters in your league settings.`}</p>
               )}
-              <TextBox label="Opponent’s name" value={facing.name ?? ""} placeholder="Optional" onChange={(name) => change({ ...saved, opponent: { ...facing, name: name || undefined } }, "")} />
+              {!saved.sleeper && <><TextBox label="Opponent’s name" value={facing.name ?? ""} placeholder="Optional" onChange={(name) => change({ ...saved, opponent: { ...facing, name: name || undefined } }, "")} />
               <div className="flex flex-wrap items-end gap-3">
                 <div className="w-60 max-w-full"><PlayerSearch label="Add their player" exclude={[...saved.players, ...theirs.map((m) => m.id)]} onPick={(p) => face([...theirs.map((m) => m.id), p.id], `Added ${p.name} to your opponent.`)} /></div>
                 <Select
@@ -353,18 +362,18 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                   onChange={(t) => t && face([...theirs.map((m) => m.id), `DST-${t}`], `Added the ${t} defense to your opponent.`)}
                 />
                 {theirs.length > 0 && <button className="control" onClick={() => face([], "Cleared your opponent’s lineup.")}>Clear</button>}
-              </div>
+              </div></>}
               {theirs.length > 0 && (
                 <ul>
                   {theirs.map((m) => (
                     <PlayerLine key={m.id} team={m.team} id={m.id} name={m.name} detail={<>{m.position}<Clock now={m.now} />{m.note && `, ${m.note}`}</>}>
                       <Score now={m.now} id={m.id} points={m.now ? m.kickoff ?? null : m.points ?? 0} f={f} />
-                      <button className="control" aria-label={`Remove ${m.name} from your opponent`} onClick={() => face(theirs.filter((p) => p.id !== m.id).map((p) => p.id), `Removed ${m.name} from your opponent.`)}>Remove</button>
+                      {!saved.sleeper && <button className="control" aria-label={`Remove ${m.name} from your opponent`} onClick={() => face(theirs.filter((p) => p.id !== m.id).map((p) => p.id), `Removed ${m.name} from your opponent.`)}>Remove</button>}
                     </PlayerLine>
                   ))}
                 </ul>
               )}
-              <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. While games are on, it uses points so far and the time left, which hasn’t been tested the way the kickoff number has. Their lineup clears each week. <Link className="link" href="/status#tests">How it tested</Link></p>
+              <p className="text-sm text-muted">Compares both lineups and how far players usually land from their projections. A player who can’t play counts as 0. While games are on, it uses points so far and the time left, which hasn’t been tested the way the kickoff number has. {saved.sleeper ? "Theirs is the lineup set on Sleeper, and yours is your best one until games start." : "Their lineup clears each week."} <Link className="link" href="/status#tests">How it tested</Link></p>
             </section>
           </div>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -406,7 +415,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
           </section>
           <section className="panel grid grid-cols-[minmax(0,1fr)] gap-3 p-5">
             <h2>Pickups that would help this week</h2>
-            {adds.length === 0 ? <p>No {everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
+            {adds.length === 0 ? <p>No {saved.sleeper ? "available " : everyone ? "" : "likely available "}player would raise your lineup this week.</p> : (
               <ul className="grid gap-x-10 min-[960px]:grid-cols-2 min-[960px]:[&>li:nth-child(2)]:border-t-0">
                 {adds.map(({ player: p, gain, over }) => {
                   const next = later.ahead?.(p.team, p.position, 1)[0];
@@ -417,15 +426,15 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                       {(newStarters.has(p.id) || strength.some((s) => s.position === p.position && s.verdict === "Weak")) && <span className="mt-1 flex flex-wrap gap-1.5">{newStarters.has(p.id) && <span className="pill up">New starter</span>}{strength.some((s) => s.position === p.position && s.verdict === "Weak") && <span className="pill">Your weak spot</span>}</span>}
                     </>}>
                       <span className="pill up"><span className="sr-only">adds </span>+{gain.toFixed(1)}</span>
-                      <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>
+                      {!saved.sleeper && <button className="control" aria-label={`Mark ${p.name} as taken`} onClick={() => change({ ...saved, taken: [...(saved.taken ?? []), p.id] }, `Marked ${p.name} as taken.`)}>Taken</button>}
                     </PlayerLine>
                   );
                 })}
               </ul>
             )}
             {alsoNew.length > 0 && <p><strong className="font-semibold">Also starting now because someone is out:</strong> {alsoNew.map((m, i) => <span key={m.id}>{i > 0 && ", "}<Link className="link" href={`/player?id=${m.id}`}>{m.name}</Link> ({m.position}, {m.points!.toFixed(1)})</span>)}. They wouldn’t improve your lineup this week.</p>}
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>
-            {(saved.taken?.length ?? 0) > 0 && (
+            {!saved.sleeper && <label className="flex min-h-11 cursor-pointer items-center gap-2.5"><input type="checkbox" className="size-5" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Include players who are probably taken</label>}
+            {!saved.sleeper && (saved.taken?.length ?? 0) > 0 && (
               <details>
                 <summary className="min-h-8 cursor-pointer font-semibold">Marked as taken ({saved.taken!.length})</summary>
                 <ul>{saved.taken!.map((id) => describe(id, f, rows, saved.rules)).map((m) => (
@@ -435,7 +444,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 ))}</ul>
               </details>
             )}
-            <p className="text-sm text-muted">The + is how much your projected total would rise. This site can’t see your league, so it hides the best season averages, enough to fill {saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.</p>
+            <p className="text-sm text-muted">The + is how much your projected total would rise. {saved.sleeper ? "Everyone on a team in your Sleeper league is left out." : `This site can’t see your league, so it hides the best season averages, enough to fill ${saved.teams} teams (Estimate; defenses aren’t hidden). Mark anyone else who’s taken.`}</p>
           </section>
           <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <h2>Weeks ahead</h2>

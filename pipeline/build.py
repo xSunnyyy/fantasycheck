@@ -10,7 +10,7 @@ import nflreadpy
 import polars as pl
 import requests
 
-from . import coaches, draft, inactives, matchups, movement, news, props, ratings, record, sources, teams, transform, validate, weather
+from . import coaches, draft, inactives, matchups, movement, news, props, ratings, record, sleeper, sources, teams, transform, validate, weather
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 FIRST_SEASON = 2016
@@ -209,6 +209,7 @@ def main() -> None:
         # The site reads live box scores in the browser and needs these to know who is who.
         rostered = {p["id"] for p in players if p["team"]}
         output[DATA / "espn.json"] = {e: g for e, g in sorted(espn_ids.items()) if g in rostered}
+        output[DATA / "sleeper.json"] = sleeper.update(read_json(DATA / "sleeper.json", {}), frames["rosters"].to_dicts(), rostered, now.date().isoformat())
         if any(not inactives.started(g, now) for g in this_week["games"]):
             try:
                 listed = inactives.download()

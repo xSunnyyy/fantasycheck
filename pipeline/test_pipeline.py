@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from pipeline import backtest, build, coaches, draft, inactives, matchups, movement, news, notes, props, ratings, record, sources, teams, transform, validate, weather
+from pipeline import backtest, build, coaches, draft, inactives, matchups, movement, news, notes, props, ratings, record, sleeper, sources, teams, transform, validate, weather
 
 
 def stat_row(**values):
@@ -686,3 +686,21 @@ def test_practice_squad_quarterback_listed_first_can_play():
     chart = {"ATL": [["QB", 1, "first", ""], ["QB", 2, "second", ""], ["QB", 3, "third", ""], ["RB", 1, "back", ""]], "NE": [["QB", 1, "hurt", ""]]}
     assert ratings.unavailable(roster, chart, {}, 16) == {"third", "back", "hurt"}
     assert "first" in ratings.unavailable(roster, chart, {"ATL": [{"id": "first", "status": "Out"}]}, 16)
+
+
+def test_sleeper_ids_come_from_rosters_then_the_shared_rotowire_id_once_a_day():
+    roster = [{"gsis_id": "a", "sleeper_id": 1, "rotowire_id": "10"}, {"gsis_id": "k", "sleeper_id": None, "rotowire_id": "20"}, {"gsis_id": "x", "sleeper_id": None, "rotowire_id": None}]
+    asked = []
+
+    def fetch():
+        asked.append(1)
+        return {"7": {"rotowire_id": 20, "full_name": "Someone Else"}, "8": {"rotowire_id": None, "full_name": "x"}}
+
+    first = sleeper.update({"ids": {"5": "gone"}}, roster, {"a", "k", "x"}, "2026-12-28", fetch)
+    assert first == {"read": "2026-12-28", "ids": {"1": "a", "5": "gone", "7": "k"}}
+    assert sleeper.update({"read": "2026-12-28", "ids": {}}, roster, {"k"}, "2026-12-28", fetch)["ids"] == {"1": "a"} and len(asked) == 1
+
+    def down():
+        raise ValueError
+
+    assert sleeper.update({}, roster, {"k"}, "2026-12-28", down) == {"read": None, "ids": {"1": "a"}}
