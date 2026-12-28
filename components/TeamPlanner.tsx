@@ -81,6 +81,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   const list = usePlayers();
   const ratings = useRatings();
   const [everyone, setEveryone] = useState(false);
+  const [editing, setEditing] = useState(false);
   const later = useAhead(format);
   const week = { data: later.week, failed: later.failed };
   const [synced, sync] = useSleeper(league.list, week.data?.season, week.data?.week, () => { try { return parseLeague(localStorage.getItem(KEY) ?? ""); } catch { return null; } }, (l) => { setShared(l.list[l.active].scoring ?? format); return store(l); });
@@ -91,8 +92,12 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
   if (!list.data || !ratings.data || !week.data) return <><Head title="My team" updated={updated} /><Loading failed={list.failed || ratings.failed || week.failed} what="your team" /></>;
 
   const put = (next: League, done: string) => setMessage(store(next) ? done : "Your browser refused to save the team. Export it to keep it.");
-  const change = (t: Saved, done: string) => put({ ...league, list: league.list.map((old, i) => (i === league.active ? t : old)) }, done);
+  const change = (t: Saved, done: string) => {
+    if (!saved.players.length) setEditing(true); // an empty team is always open, so keep it open once it has its first player
+    put({ ...league, list: league.list.map((old, i) => (i === league.active ? t : old)) }, done);
+  };
   const open = (active: number) => {
+    setEditing(false);
     put({ ...league, active }, "");
     setShared(league.list[active].scoring ?? format); // other pages follow the team on show
   };
@@ -226,9 +231,18 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
       {m.locked && !saved.sleeper && <button className="link block min-h-6 cursor-pointer text-left !text-inherit" onClick={() => move(m)}>{m.locked === "in" ? `I benched ${m.position === "DST" ? "them" : "him"}` : `I started ${m.position === "DST" ? "them" : "him"}`}<span className="sr-only">: {m.name}</span></button>}</>;
   };
   const upcoming = Object.values(byes).some((w) => w >= now);
+  const read = saved.sleeper && synced[linkKey(saved.sleeper)];
+  const problem = read && "error" in read ? read.error : null;
+  const shown = editing || !members.length;
+  const status = <p role="status" className="min-h-5 text-sm">{message}</p>; // other sections report here too, so it stays visible when this one is closed
   const manage = (
-    <section id="edit" className="panel grid grid-cols-[minmax(0,1fr)] gap-4 p-5">
-      <div><h2>Edit {several ? title : "team"}</h2><p className="mt-1 text-sm text-muted">Saved only in this browser. Export a copy to back it up or move it to another device.{several && " Export and Import cover this team only."}</p></div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+    <details id="edit" className="panel scroll-mt-4" open={shown} onToggle={(e) => setEditing(e.currentTarget.open)}>
+      <summary className={`flex list-none items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden ${members.length ? "cursor-pointer" : ""}`} onClick={(e) => { e.preventDefault(); setEditing(!shown); }}>
+        <h2>Edit {several ? title : "team"}</h2>{members.length > 0 && <span aria-hidden className="control flex items-center">{shown ? "Hide" : "Show"}</span>}
+      </summary>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-5 pb-5">
+      <p className="-mt-3 text-sm text-muted">Saved only in this browser. Export a copy to back it up or move it to another device.{several && " Export and Import cover this team only."}</p>
       {saved.sleeper ? <Connection link={saved.sleeper} state={synced[linkKey(saved.sleeper)]} onSync={sync} onLeave={() => change({ ...saved, sleeper: undefined }, `${title} no longer follows Sleeper. Its players and settings stay as they were.`)} />
         : <Connect key={league.active} season={season} taken={league.list.flatMap((t) => (t.sleeper ? [linkKey(t.sleeper)] : []))} onPick={({ league: id, roster, name }) => {
           if (saved.players.length && !confirm(`Replace the ${saved.players.length} players and the settings on ${title} with your Sleeper team?`)) return;
@@ -253,7 +267,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
         {!saved.sleeper && <button className="control" onClick={() => file.current?.click()}>Import</button>}
         <input ref={file} type="file" accept=".json,application/json" aria-label="Team file" className="hidden" onChange={(e) => { importTeam(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
-      <p role="status" className="min-h-5 text-sm">{message}</p>
+      {status}
       {!saved.sleeper && <><details>
         <summary className="min-h-8 cursor-pointer font-semibold">League settings: {saved.teams} teams, {Object.values(saved.slots).reduce((a, b) => a + b, 0)} starters</summary>
         <div className="mt-2 flex flex-wrap gap-3">
@@ -295,13 +309,16 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
           if (!saved.players.length || confirm(`Delete ${title} and its ${saved.players.length} players?`)) put({ ...league, active: Math.max(0, league.active - 1), list: league.list.filter((_, i) => i !== league.active) }, `Deleted ${title}.`);
         }}>Delete {title}</button>
       )}
-    </section>
+      </div>
+    </details>
+    {!shown && status}
+    </div>
   );
 
   return (
     <>
       <Head title="My team" updated={updated}>
-        {members.length > 0 && <a className="control flex items-center" href="#edit">Edit team</a>}
+        {members.length > 0 && <a className="control flex items-center" href="#edit" onClick={() => setEditing(true)}>Edit team</a>}
         {league.list.length < MOST_TEAMS ? <button className="control" onClick={add}>Add team</button> : <span className="flex min-h-11 items-center text-sm text-muted">{MOST_TEAMS} teams, the most you can add</span>}
         {!saved.sleeper && <Segments label={several ? `Fantasy scoring for ${title}` : "Fantasy scoring"} value={format} options={Object.entries(FORMATS) as [Format, string][]} onChange={(scoring) => { if (saved.scoring) change({ ...saved, scoring }, ""); setShared(scoring); }} />}
       </Head>
@@ -335,7 +352,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
               Your highest projected lineup. A typical miss is 4 to 6 points a player, so anyone within {CLOSE} points is marked as a close call.
               {" "}{saved.sleeper ? "Once a game starts, its players count where your Sleeper lineup has them." : "Once a game starts, its players stay where this page had them, so correct any it has wrong."} <Link className="link" href="/status#tests">How the ratings tested</Link>
             </p>
-            {changed.length > 0 && <p className="max-w-[80ch] text-sm text-muted">Points on this page use this league’s rules: {changed.map((r) => `${RULES[r].label.toLowerCase()} ${String(saved.rules![r]).replace("-", "−")}`).join(", ")}. Other pages use the usual rules. {!saved.sleeper && <a className="link" href="#edit">Change rules</a>}</p>}
+            {changed.length > 0 && <p className="max-w-[80ch] text-sm text-muted">Points on this page use this league’s rules: {changed.map((r) => `${RULES[r].label.toLowerCase()} ${String(saved.rules![r]).replace("-", "−")}`).join(", ")}. Other pages use the usual rules. {!saved.sleeper && <a className="link" href="#edit" onClick={() => setEditing(true)}>Change rules</a>}</p>}
             <LiveNote live={live} />
           </div>
           <div className={`grid grid-cols-[minmax(0,1fr)] gap-7 ${bench.length ? "min-[960px]:grid-cols-2" : ""}`}>
@@ -393,6 +410,7 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
                 <div><h2>Moves to make</h2><p className="text-sm text-muted">Make these in the Sleeper app. This page can’t change your team.</p></div>
                 <div className="flex gap-2.5"><a className="control flex items-center" href={`https://sleeper.com/leagues/${saved.sleeper.league}`} target="_blank" rel="noreferrer">Open Sleeper</a><button className="control" onClick={sync}>Sync now</button></div>
               </div>
+              {problem && <p className="text-sm font-semibold text-warn">{problem} These moves use what was last read.</p>}
               {!todo ? <p>Sleeper has no lineup for you this week, so there’s nothing to compare.</p> : (todo.length > 0 || (adds.length > 0 && members.some((m) => !m.started))) ? (
                 <ul className="grid gap-x-10 min-[960px]:grid-cols-2 min-[960px]:[&>li:nth-child(2)]:border-t-0">
                   {todo.map(({ start, sit, gain }) => {
