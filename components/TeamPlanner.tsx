@@ -5,7 +5,7 @@ import { FORMAT_INDEX, FORMATS, useFormat, usePlayers, type Format } from "@/lib
 import { expected, outlook, useLive, type Now } from "@/lib/live";
 import { useNotes } from "@/lib/news";
 import { percent, useRatings, type Rating } from "@/lib/ratings";
-import { bestLineup, byeWeeks, CLOSE, EMPTY, extra, likelyTaken, MOST_TEAMS, NAME_LENGTH, parseLeague, parseTeam, pickups, reproject, RULES, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Rule, type Rules, type Saved, type Slot } from "@/lib/team";
+import { bestLineup, byeWeeks, CLOSE, EMPTY, extra, likelyTaken, MOST_TEAMS, NAME_LENGTH, ordinal, parseLeague, parseTeam, pickups, reproject, RULES, SLOTS, strengths, swapIn, teamName, winChance, type Entry, type League, type Locks, type Rule, type Rules, type Saved, type Slot } from "@/lib/team";
 import { ROSTER_STATUS, TEAM_COLORS } from "@/lib/teams";
 import { AHEAD_HELP, Opponent, useAhead } from "./Ahead";
 import { Head, Loading, Segments, Select } from "./Controls";
@@ -232,7 +232,15 @@ export default function TeamPlanner({ updated }: { updated: React.ReactNode }) {
           if (saved.players.length && !confirm(`Replace the ${saved.players.length} players and the settings on ${title} with your Sleeper team?`)) return;
           change({ ...saved, name: saved.name ?? (leagueName(name) || undefined), sleeper: { league: id, roster } }, "Connected to Sleeper.");
         }} />}
-      <TextBox id="team-name" label="Team name" value={saved.name ?? ""} placeholder={teamName(EMPTY, league.active)} onChange={(name) => change({ ...saved, name: name || undefined }, "")} />
+      <div className="flex flex-wrap items-end gap-3">
+        <TextBox id="team-name" label="Team name" value={saved.name ?? ""} placeholder={teamName(EMPTY, league.active)} onChange={(name) => change({ ...saved, name: name || undefined }, "")} />
+        {several && <Select label="Place in your list" value={String(league.active)} options={league.list.map((_, i): [string, string] => [String(i), ordinal(i + 1)])} onChange={(v) => {
+          const list = league.list.filter((t) => t !== saved);
+          list.splice(Number(v), 0, saved);
+          // An unnamed team is called after its place, so say where it went instead.
+          put({ ...league, active: Number(v), list }, `Moved to ${ordinal(Number(v) + 1)}.`);
+        }} />}
+      </div>
       <div className="flex flex-wrap items-end gap-3">
         {!saved.sleeper && <><div className="w-64 max-w-full"><PlayerSearch label="Add a player" exclude={saved.players} onPick={(p) => change({ ...saved, players: [...saved.players, p.id] }, `Added ${p.name}.`)} /></div>
         <Select
