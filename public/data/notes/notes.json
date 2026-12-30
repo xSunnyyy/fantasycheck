@@ -1,5 +1,5 @@
 {
- "read_through": "2026-12-29T08:21Z",
+ "read_through": "2026-12-30T07:55Z",
  "notes": [
   {
    "player_id": "00-0038797",
@@ -164,14 +164,15 @@
   },
   {
    "player_id": "00-0040691",
-   "summary": "Dart is back doing some work on the side with trainers after his September knee injury, but his coach made clear that playing again this season is unlikely.",
+   "summary": "Dart is still not expected back in the regular season after his September knee injury. His coach left open a playoff return but called it a stretch, even with J.J. McCarthy now hurt. Jameis Winston is starting in the meantime.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/jaxson-dart-returns-to-practice-field-but-2026-return-remains-a-stretch"
+    "https://www.espn.com/nfl/story/_/id/50910489/sources-giants-qb-jj-mccarthy-fractured-thumb",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/john-harbaugh-doesnt-close-door-on-jaxson-darts-return-this-season"
    ],
-   "created_at": "2026-12-24T22:17Z",
-   "expires_at": "2027-01-03T22:17Z"
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-09T14:00Z"
   },
   {
    "player_id": "00-0035249",
@@ -394,14 +395,14 @@
   },
   {
    "player_id": "00-0039893",
-   "summary": "Thomas left Sunday night's win in Dallas with a hamstring injury. No timetable or severity was reported, so his Week 17 status is uncertain until Jacksonville's practice reports come out.",
+   "summary": "Thomas was listed as not taking part in Tuesday's walkthrough because of the hamstring he hurt Sunday night in Dallas. Jacksonville plays Saturday against Washington, which leaves little time to recover, so have another option ready.",
    "impact": "down",
-   "confidence": "low",
+   "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/injury-concerns-linger-jaguars-survive-072503253.html"
+    "https://www.rotowire.com/football/player/brian-thomas-17716"
    ],
-   "created_at": "2026-12-28T14:39Z",
-   "expires_at": "2027-01-04T14:00Z"
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0041100",
@@ -428,26 +429,27 @@
   },
   {
    "player_id": "00-0039923",
-   "summary": "McCarthy hurt the thumb on his throwing hand late in Monday's loss to Detroit. He said it was too early to know how bad it is, with more tests due Tuesday. If he cannot play Sunday in Dallas, Jameis Winston is the likely starter.",
+   "summary": "McCarthy fractured his right thumb Monday and will miss a few weeks, his coach said, which rules out the last two regular-season games. The coach does not expect surgery, though another report said he would need it. A playoff return is possible if the Giants get in.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50907648/giants-qb-jj-mccarthy-injures-right-thumb-loss-lions",
-    "https://sports.yahoo.com/nfl/articles/giants-don-t-know-severity-053211025.html"
+    "https://www.espn.com/nfl/story/_/id/50910489/sources-giants-qb-jj-mccarthy-fractured-thumb",
+    "https://www.rotowire.com/football/player/jj-mccarthy-17689",
+    "https://sports.yahoo.com/fantasy/articles/nfl-week-17-injury-report-191208315.html"
    ],
-   "created_at": "2026-12-29T14:39Z",
-   "expires_at": "2027-01-04T14:00Z"
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-09T14:00Z"
   },
   {
    "player_id": "00-0031503",
-   "summary": "Winston finished Monday's game after J.J. McCarthy hurt his throwing thumb. He would probably start Sunday in Dallas if McCarthy cannot play, but test results were still pending.",
+   "summary": "Winston will start Sunday in Dallas and is set to keep the job through the end of the regular season, his coach said, because J.J. McCarthy has a fractured thumb. That makes him a usable option in leagues that start two quarterbacks.",
    "impact": "up",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50907648/giants-qb-jj-mccarthy-injures-right-thumb-loss-lions",
+    "https://www.espn.com/nfl/story/_/id/50910489/sources-giants-qb-jj-mccarthy-fractured-thumb",
     "https://www.rotowire.com/football/player/jameis-winston-10037"
    ],
-   "created_at": "2026-12-29T14:39Z",
+   "created_at": "2026-12-30T14:39Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -591,13 +593,14 @@
   },
   {
    "player_id": "00-0037742",
-   "summary": "Burks missed a game with a strained quad, and his status for Saturday in Jacksonville is uncertain. Washington added Jauan Jennings to its practice squad as cover for its injured receivers.",
-   "impact": "down",
+   "summary": "Burks missed practice again Tuesday with a quad injury, but he is doing work on the side and his coach is optimistic he can return. Whether that means Saturday in Jacksonville is not settled, so check the final injury report.",
+   "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50902991/commanders-sign-wr-jauan-jennings-practice-squad"
+    "https://sports.yahoo.com/nfl/articles/stefon-diggs-treylon-burks-listed-023107898.html",
+    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-injury-report-233511607.html"
    ],
-   "created_at": "2026-12-29T14:39Z",
+   "created_at": "2026-12-30T14:39Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
@@ -622,6 +625,108 @@
    ],
    "created_at": "2026-12-29T14:39Z",
    "expires_at": "2027-01-08T14:00Z"
+  },
+  {
+   "player_id": "00-0031588",
+   "summary": "Diggs sat out Tuesday's practice with an illness rather than an injury. Nothing reported so far rules him out for Saturday in Jacksonville, but Washington is already short of healthy receivers, so check the final injury report.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/stefon-diggs-treylon-burks-listed-023107898.html",
+    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-injury-report-233511607.html",
+    "https://www.rotowire.com/football/player/stefon-diggs-10133"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-03T14:00Z"
+  },
+  {
+   "player_id": "00-0039894",
+   "summary": "Worthy missed Tuesday's practice after hurting his shoulder against San Francisco. His coach described it as a minor knock but gave no word on Saturday night's game against the Chargers, so his status depends on the remaining practice reports.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/xavier-worthy-wont-practice-on-tuesday-with-shoulder-injury",
+    "https://sports.yahoo.com/nfl/articles/chiefs-chargers-week-17-tuesday-220000166.html"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-03T14:00Z"
+  },
+  {
+   "player_id": "00-0039066",
+   "summary": "The Raiders put Mayer on injured reserve Tuesday, which ends his season. He had 52 catches for 526 yards in 14 games, and Brock Bowers is left as the clear main tight end.",
+   "impact": "down",
+   "confidence": "high",
+   "sources": [
+    "https://nfltraderumors.co/raiders-place-c-tyler-linderbaum-te-michael-mayer-on-ir-among-six-moves/"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-09T14:00Z"
+  },
+  {
+   "player_id": "00-0039338",
+   "summary": "Bowers could see even more of the tight end work in Arizona now that Michael Mayer is on injured reserve for the rest of the season. Mayer had 52 catches this year, though the Raiders have not said how they will replace him.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://nfltraderumors.co/raiders-place-c-tyler-linderbaum-te-michael-mayer-on-ir-among-six-moves/"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0040669",
+   "summary": "TeSlaa was inactive Monday against the Giants for breaking a team rule. His coach said he will be back this week, so he should be available Sunday in Chicago. He had only three catches in his previous four games, so his role looks small.",
+   "impact": "up",
+   "confidence": "high",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50909920/lions-isaac-teslaa-inactive-mnf-due-rules-violation"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0040784",
+   "summary": "Judkins played only 13 snaps in Baltimore in his first game back from a concussion, with nine carries for 36 yards. No reason was reported for the light use. Dylan Sampson played far more, so Judkins is a risky start Sunday against the Colts.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/quinshon-judkins-barely-played-against-020339276.html"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0040162",
+   "summary": "Sampson played 46 snaps in Baltimore to 13 for Quinshon Judkins, and had eight carries and four catches. Cleveland has not said whether that split will continue, but he could keep a useful role Sunday against the Colts.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/quinshon-judkins-barely-played-against-020339276.html"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0038542",
+   "summary": "Robinson missed Week 16 with a knee injury and is considered day to day. His coach said he will play Sunday against New Orleans if healthy, so this week's practice reports should decide it.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/fantasy/articles/nfl-week-17-injury-report-191208315.html"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0037238",
+   "summary": "London missed Week 16 with a concussion. His coach said he will play Sunday against New Orleans if healthy, but there is no report yet that he has been cleared, so watch this week's practice reports.",
+   "impact": "unclear",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/fantasy/articles/nfl-week-17-injury-report-191208315.html"
+   ],
+   "created_at": "2026-12-30T14:39Z",
+   "expires_at": "2027-01-04T14:00Z"
   }
  ]
 }
