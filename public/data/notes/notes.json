@@ -1,16 +1,15 @@
 {
- "read_through": "2026-12-31T07:58Z",
+ "read_through": "2027-01-01T08:20Z",
  "notes": [
   {
    "player_id": "00-0038797",
-   "summary": "Wilson was limited Wednesday by a shoulder injury, while Zach Charbonnet practiced in full after his concussion. Wilson is likely headed back to a smaller role Sunday at Carolina, a week after his 24 carries against the Rams.",
+   "summary": "Wilson practiced in full Thursday after his shoulder limited him Wednesday, so he should be available Sunday at Carolina. Zach Charbonnet is on track to return from a concussion, which likely puts Wilson back in a smaller role.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/zach-charbonnet-fully-participated-in-wednesdays-practice",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/seahawks-panthers-injury-josh-jobe-002741341.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -26,14 +25,13 @@
   },
   {
    "player_id": "00-0036963",
-   "summary": "St. Brown practiced in full Wednesday despite his rib injury, two days after he had 104 receiving yards against the Giants. He looks set for his usual role Sunday in Chicago.",
+   "summary": "St. Brown said he is playing with two broken ribs, not one, but he practiced in full again Thursday. He played 59 of 68 snaps and had 104 yards on Monday, so he looks set for his usual role Sunday in Chicago.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/amon-ra-st-brown-fully-010752102.html",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/amon-ra-st-brown-reveals-he-is-playing-through-two-broken-ribs"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -59,19 +57,6 @@
    ],
    "created_at": "2026-12-29T14:39Z",
    "expires_at": "2027-01-04T14:00Z"
-  },
-  {
-   "player_id": "00-0038597",
-   "summary": "Brown is cleared to play tonight against Baltimore after an ankle injury kept him out in Indianapolis. He practiced in full all week and has no injury designation, so he should return as Cincinnati's lead back.",
-   "impact": "up",
-   "confidence": "high",
-   "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/chase-brown-good-to-go-for-bengals-vs-ravens-on-thursday-night",
-    "https://www.espn.com/nfl/story/_/id/50922126/bengals-rb-chase-brown-set-return-vs-ravens",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
-   ],
-   "created_at": "2026-12-31T14:39Z",
-   "expires_at": "2027-01-01T14:00Z"
   },
   {
    "player_id": "00-0040203",
@@ -225,14 +210,14 @@
   },
   {
    "player_id": "00-0040583",
-   "summary": "Marks hurt his ankle Thursday in Philadelphia but returned and finished with 17 carries and two catches. That suggests he should keep Houston's lead back job, though the ankle is worth watching before the January 4 game in Green Bay.",
-   "impact": "unclear",
+   "summary": "Marks did not practice Thursday, a week after he hurt his ankle in Philadelphia but returned to finish with 17 carries. The headline we saw did not give a reason. Houston does not play in Green Bay until Monday night, so he still has time to get ready.",
+   "impact": "down",
    "confidence": "medium",
    "sources": [
     "https://www.rotowire.com/football/player/woody-marks-18449"
    ],
-   "created_at": "2026-12-25T15:34Z",
-   "expires_at": "2027-01-04T15:34Z"
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-05T14:00Z"
   },
   {
    "player_id": "00-0041035",
@@ -293,27 +278,14 @@
   },
   {
    "player_id": "00-0034827",
-   "summary": "Moore was held out of Wednesday's walkthrough as Buffalo takes care with his knee. Tests earlier found nothing serious, but Sunday in Miami is not certain, so check the later practice reports.",
-   "impact": "unclear",
-   "confidence": "medium",
-   "sources": [
-    "https://sports.yahoo.com/nfl/articles/dj-moore-wont-practice-wednesday-180550078.html",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
-   ],
-   "created_at": "2026-12-31T14:39Z",
-   "expires_at": "2027-01-04T14:00Z"
-  },
-  {
-   "player_id": "00-0033526",
-   "summary": "Perine was limited Monday with a knee problem, days after 166 total yards and two touchdowns in Indianapolis. With Chase Brown listed as a full participant, Perine will probably return to a smaller role Thursday if he plays.",
+   "summary": "Moore missed practice again Thursday with his knee injury. It is not thought to be serious, but Buffalo may be careful with him before the playoffs, so he may sit out Sunday in Miami unless he practices Friday.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.rotowire.com/football/player/samaje-perine-11698",
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/joe-burrow-chase-brown-listed-as-full-participants"
+    "https://sports.yahoo.com/nfl/articles/dj-moore-dawson-knox-remain-220456170.html"
    ],
-   "created_at": "2026-12-29T14:39Z",
-   "expires_at": "2027-01-01T14:00Z"
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0039164",
@@ -342,37 +314,35 @@
   },
   {
    "player_id": "00-0036358",
-   "summary": "Lamb remains in the concussion protocol and missed Wednesday's walkthrough. He must be cleared before he can face the Giants on Sunday, so have a backup plan.",
+   "summary": "Lamb missed practice again Thursday and is still in the concussion protocol, so he looks less likely to play Sunday against the Giants. He has not been ruled out, but plan for being without him.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/wr-ceedee-lamb-did-not-015759862.html",
-    "https://sports.yahoo.com/nfl/articles/cowboys-injuries-ceedee-lamb-concussion-214329870.html"
+    "https://sports.yahoo.com/nfl/articles/ceedee-lamb-remains-practice-concussion-213112198.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0037247",
-   "summary": "Pickens could be Dallas's clear top target Sunday against the Giants, because CeeDee Lamb is still in the concussion protocol and missed Wednesday's walkthrough. Lamb has not been ruled out, so check the final injury report.",
+   "summary": "Pickens could be Dallas's clear top target Sunday against the Giants, because CeeDee Lamb missed practice again Thursday while in the concussion protocol. Lamb has not been ruled out, so check the final injury report.",
    "impact": "up",
-   "confidence": "low",
+   "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/wr-ceedee-lamb-did-not-015759862.html"
+    "https://sports.yahoo.com/nfl/articles/ceedee-lamb-remains-practice-concussion-213112198.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0030565",
-   "summary": "Smith was limited in practice Wednesday by the mild MCL sprain in his left knee, and his status for Sunday against Minnesota is still uncertain. His coach repeated that he starts if healthy.",
+   "summary": "Smith was limited in practice for a second straight day Thursday by his knee injury. His coach says he starts Sunday against Minnesota if healthy, and Friday's injury report should say more. Cade Klubnik starts if he cannot play.",
    "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/geno-smith-limited-practice-participant-172409189.html",
-    "https://www.espn.com/nfl/story/_/id/50921863/jets-qb-smith-no-place-nfl-hit-patriots-dt-williams"
+    "https://sports.yahoo.com/nfl/articles/geno-smith-limited-jets-practice-211333693.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -399,36 +369,37 @@
   },
   {
    "player_id": "00-0039893",
-   "summary": "Thomas missed practice again Wednesday with the hamstring injury he picked up Sunday night. Jacksonville plays Washington on Saturday, so he is running out of time and you should have another option ready.",
+   "summary": "Jacksonville ruled Thomas out for Saturday's game against Washington. He missed practice all week with the hamstring injury from Sunday night.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/jaguars-list-travis-hunter-jessie-bates-as-questionable-to-play-on-saturday",
+    "https://sports.yahoo.com/nfl/articles/jaguars-commanders-injury-news-six-222539697.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0041100",
-   "summary": "Cameron was limited in practice Wednesday with the neck injury that knocked him out of Sunday night's win in Dallas. That gives him a chance to play Saturday against Washington, but his status is not settled.",
-   "impact": "unclear",
+   "summary": "Cameron was limited in practice all week with a neck injury but has no game designation, so he is expected to be available Saturday against Washington. Brian Thomas is out, which could mean more work for the other Jacksonville receivers.",
+   "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/jaguars-commanders-injury-news-six-222539697.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0038547",
-   "summary": "Schoonmaker has a high ankle sprain and will spend 10 days in a boot. Dallas is expected to put him on injured reserve this week, which would end his regular season.",
+   "summary": "Dallas put Schoonmaker on injured reserve with an ankle injury, which ends his season. The Cowboys signed tight end Michael Trigg from the practice squad to take the roster spot.",
    "impact": "down",
    "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/cowboys-te-luke-schoonmaker-high-224250111.html"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/cowboys-place-shavon-revel-luke-schoonmaker-jonathan-mingo-on-ir"
    ],
-   "created_at": "2026-12-29T14:39Z",
-   "expires_at": "2027-01-08T14:00Z"
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-11T15:00Z"
   },
   {
    "player_id": "00-0039923",
@@ -457,13 +428,14 @@
   },
   {
    "player_id": "00-0039139",
-   "summary": "Gibbs took a full part in Wednesday's walkthrough and was left off Detroit's injury report, so the bruised hip from Monday does not look like a problem. He is on track for his normal workload Sunday in Chicago.",
-   "impact": "up",
+   "summary": "Gibbs missed Thursday's practice with an ankle injury, which is separate from the hip problem he had Monday. Ian Rapoport calls it day-to-day and the team gave no update, so Sunday in Chicago is in some doubt. Check Friday's report and have a backup plan.",
+   "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50924521/lions-jahmyr-gibbs-track-nfc-north-showdown-vs-bears"
+    "https://sports.yahoo.com/nfl/articles/lions-bears-week-17-injury-222218395.html",
+    "https://www.rotowire.com/football/player/jahmyr-gibbs-16808"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -514,14 +486,13 @@
   },
   {
    "player_id": "00-0039165",
-   "summary": "Charbonnet practiced in full Wednesday, a strong sign that he will return Sunday at Carolina after missing the Rams game with a concussion. Emanuel Wilson was limited by a shoulder injury, which could leave Charbonnet with more of the work.",
+   "summary": "Charbonnet practiced in full for a second straight day Thursday and looks set to return Sunday at Carolina after a concussion. Emanuel Wilson also practiced in full, so some sharing of the work is likely.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/zach-charbonnet-fully-participated-in-wednesdays-practice",
-    "https://sports.yahoo.com/nfl/articles/seahawks-panthers-injury-report-zach-010440491.html"
+    "https://sports.yahoo.com/nfl/articles/seahawks-panthers-injury-josh-jobe-002741341.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -548,26 +519,26 @@
   },
   {
    "player_id": "00-0038933",
-   "summary": "Kincaid was listed as limited for Wednesday's walkthrough with his hip injury, a fair sign for Sunday in Miami. Fellow tight end Dawson Knox was listed as not taking part, which could leave Kincaid with more of the work.",
-   "impact": "up",
+   "summary": "Kincaid went from limited on Wednesday to missing practice Thursday with a hip injury, which puts Sunday in Miami in doubt. Fellow tight end Dawson Knox is not practicing either, so Kincaid would be busy if he plays.",
+   "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/",
-    "https://www.rotowire.com/football/player/dalton-kincaid-16697"
+    "https://sports.yahoo.com/nfl/articles/dj-moore-dawson-knox-remain-220456170.html",
+    "https://sports.yahoo.com/nfl/articles/bills-tight-end-injuries-could-221132033.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0040734",
-   "summary": "Henderson did not practice Wednesday because of an illness and is still on injured reserve, so playing Sunday against Denver looks less likely. New England has until January 5 to activate him.",
+   "summary": "Henderson missed practice again Thursday because of an illness and is still on injured reserve, so he is unlikely to play Sunday night against Denver. New England has until January 5 to activate him.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.rotowire.com/football/player/treveyon-henderson-18517",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/treveyon-henderson-unable-practice-thursday-011652633.html",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/rhamondre-stevenson-downgraded-to-out-of-practice-thursday"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -583,26 +554,26 @@
   },
   {
    "player_id": "00-0036259",
-   "summary": "Jennings joined Washington's practice squad because the team is short of healthy receivers. He would need to be elevated to play Saturday in Jacksonville, and no role has been reported.",
-   "impact": "unclear",
-   "confidence": "medium",
+   "summary": "Jennings has a chance to make his Washington debut Saturday in Jacksonville, his coach said. Treylon Burks is out and Brandon Aiyuk is not ready. Jennings only just joined the practice squad and would have to be elevated, so any role is a guess.",
+   "impact": "up",
+   "confidence": "low",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50902991/commanders-sign-wr-jauan-jennings-practice-squad",
-    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/jauan-jennings-agrees-to-sign-with-commanders-practice-squad"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/dan-quinn-jauan-jennings-has-a-chance-to-make-his-commanders-debut-on-saturday",
+    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-thursday-injury-184536818.html"
    ],
-   "created_at": "2026-12-29T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0037742",
-   "summary": "Burks still was not practicing Wednesday because of a quad injury from Week 15. With Washington playing in Jacksonville on Saturday, he looks doubtful unless the final injury report says otherwise.",
+   "summary": "Washington's coach ruled Burks out for Saturday in Jacksonville because of his quad injury. He also missed last week's game.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-wednesday-injury-210642496.html",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/treylon-burks-among-commanders-ruled-out-for-saturday-vs-jaguars",
+    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-thursday-injury-184536818.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
@@ -630,26 +601,26 @@
   },
   {
    "player_id": "00-0031588",
-   "summary": "Diggs missed a second straight practice Wednesday with an illness. He has not been ruled out for Saturday in Jacksonville, but his status is less certain than it was a day earlier, so check the final injury report.",
-   "impact": "down",
+   "summary": "Diggs returned to practice Thursday after missing two days with an illness and is listed as questionable for Saturday in Jacksonville. Reports are optimistic that he will play, and Washington is short of receivers with Treylon Burks ruled out.",
+   "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-wednesday-injury-210642496.html",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/commanders-vs-jaguars-thursday-injury-184536818.html",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/treylon-burks-among-commanders-ruled-out-for-saturday-vs-jaguars"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0039894",
-   "summary": "Worthy missed practice again Wednesday with a shoulder injury. Kansas City plays the Chargers on Saturday, so time is short and he needs a good final report to be a safe choice.",
+   "summary": "The Chiefs ruled Worthy out for Saturday's game against the Chargers with a left shoulder injury, his first missed game this season. Josh Downs, Rashee Rice and Cyrus Allen are expected to handle the receiver work. His coach did not say whether he will play in Week 18.",
    "impact": "down",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/xavier-worthy-remains-chiefs-practice-215009122.html",
-    "https://sports.yahoo.com/nfl/articles/chiefs-chargers-week-17-wednesday-220000788.html"
+    "https://www.espn.com/nfl/story/_/id/50931954/chiefs-wr-worthy-shoulder-chargers",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/xavier-worthy-ruled-out-for-saturday-vs-chargers"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
@@ -709,24 +680,24 @@
   },
   {
    "player_id": "00-0038542",
-   "summary": "Robinson said he will play Sunday against New Orleans after missing one game with a knee injury. Scans found no structural damage and he was due back at practice Wednesday, so he looks set to lead Atlanta's backfield again.",
+   "summary": "Robinson practiced in full Thursday after missing one game with a knee injury, and he has said he will play Sunday against New Orleans. He looks set to lead Atlanta's backfield again.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://www.espn.com/nfl/story/_/id/50921171/falcons-bijan-robinson-says-play-week-17-vs-saints"
+    "https://sports.yahoo.com/nfl/articles/falcons-vs-saints-injury-report-025452131.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0037238",
-   "summary": "London was limited in practice Wednesday as he recovers from a concussion that kept him out in Week 16. That is progress, but there is no report yet that he has been cleared for Sunday against New Orleans.",
+   "summary": "London practiced in full Thursday after a concussion kept him out in Week 16, a strong sign that he will return Sunday against New Orleans. We have not seen a report that he has been formally cleared.",
    "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/falcons-vs-saints-injury-report-025452131.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -779,48 +750,47 @@
   },
   {
    "player_id": "00-0036970",
-   "summary": "Pitts was limited in practice Wednesday by a foot injury. Nothing reported so far rules him out for Sunday against New Orleans, so watch the later practice reports.",
+   "summary": "Pitts was limited in practice again Thursday by a foot injury. Nothing reported so far rules him out for Sunday against New Orleans, so check the final injury report.",
    "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/falcons-vs-saints-injury-report-025452131.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0040727",
-   "summary": "Harris was limited Tuesday and Wednesday with a back injury and has not played since Week 13. Practicing at all gives him a chance to return Saturday against Kansas City, but nothing has been confirmed.",
+   "summary": "Harris is officially questionable for Saturday against Kansas City with a back injury. He was limited in practice and has not played since Week 13, so check the inactive list before kickoff.",
    "impact": "unclear",
-   "confidence": "medium",
+   "confidence": "high",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/chiefs-chargers-week-17-wednesday-220000788.html"
+    "https://sports.yahoo.com/nfl/articles/chiefs-chargers-week-17-final-203000235.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-03T14:00Z"
   },
   {
    "player_id": "00-0036875",
-   "summary": "Stevenson was limited in practice Wednesday by a knee injury that he also played through last week, when he had 10 touches against the Jets. With TreVeyon Henderson not practicing, he would lead New England's backfield Sunday against Denver if he plays.",
-   "impact": "unclear",
+   "summary": "Stevenson went from limited on Wednesday to missing practice Thursday with a knee injury, a bad sign for Sunday night against Denver. He has not been ruled out. Corey Kiner and Lan Larison are New England's healthy backs.",
+   "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/rhamondre-stevenson-downgraded-to-out-of-practice-thursday",
     "https://www.rotowire.com/football/player/rhamondre-stevenson-15372"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
    "player_id": "00-0036912",
-   "summary": "Smith did not practice Wednesday because of a calf injury, a new problem for Philadelphia's top receiver. Nothing reported so far rules him out for Sunday in San Francisco, so watch the next two practice reports.",
+   "summary": "Smith missed practice again Thursday after his calf injury kept him out Wednesday. That puts Sunday in San Francisco in doubt unless he practices Friday, so have another option ready.",
    "impact": "down",
    "confidence": "medium",
    "sources": [
-    "https://www.rotowire.com/football/player/devonta-smith-15406",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://www.rotowire.com/football/player/devonta-smith-15406"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -836,14 +806,13 @@
   },
   {
    "player_id": "00-0037744",
-   "summary": "McBride was limited in practice Wednesday by a knee injury. Nothing reported so far suggests he will miss Sunday's game against the Raiders, but check the later practice reports.",
+   "summary": "McBride was limited in practice again Thursday after a knee injury limited him Wednesday. Nothing reported so far suggests he will miss Sunday's game against the Raiders, but check the final injury report.",
    "impact": "unclear",
    "confidence": "medium",
    "sources": [
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/",
     "https://www.rotowire.com/football/player/trey-mcbride-15902"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -860,14 +829,13 @@
   },
   {
    "player_id": "00-0031136",
-   "summary": "Boswell was listed as missing Wednesday's practice with an illness. He also missed the Week 15 game with a back injury. Nothing rules him out for Sunday in Tennessee, but check his status before you rely on him.",
-   "impact": "unclear",
+   "summary": "Boswell returned to practice on a limited basis Thursday after missing Wednesday with an illness. That is a good sign for Sunday in Tennessee, but check the final injury report.",
+   "impact": "up",
    "confidence": "medium",
    "sources": [
-    "https://sports.yahoo.com/nfl/articles/jamel-dean-chris-boswell-miss-221206051.html",
-    "https://www.cbssports.com/nfl/news/nfl-week-17-injuries-ravens-secondary-vs-bengals-ceedee-lamb/"
+    "https://sports.yahoo.com/nfl/articles/steelers-closer-full-health-ahead-210821735.html"
    ],
-   "created_at": "2026-12-31T14:39Z",
+   "created_at": "2027-01-01T15:32Z",
    "expires_at": "2027-01-04T14:00Z"
   },
   {
@@ -915,6 +883,124 @@
    ],
    "created_at": "2026-12-31T14:39Z",
    "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0033280",
+   "summary": "McCaffrey missed Thursday's practice with a kidney issue and is not expected to play Sunday against Philadelphia, NFL Network's Ian Rapoport reports. He is still having tests, so how long he will be out is unknown. Kaelon Black is in line to lead the backfield.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/report-christian-mccaffrey-is-not-expected-to-play-this-week"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0041052",
+   "summary": "Black led San Francisco's backfield in practice Thursday and is in line to start Sunday against Philadelphia, because Christian McCaffrey is not expected to play with a kidney issue. Jordan James would be his backup, so Black could see a large workload.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/report-christian-mccaffrey-is-not-expected-to-play-this-week"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0040177",
+   "summary": "James moves up to second in San Francisco's backfield behind Kaelon Black if Christian McCaffrey misses Sunday's game with a kidney issue, as reports expect. He should get some work, but Black is set to lead.",
+   "impact": "up",
+   "confidence": "medium",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/report-christian-mccaffrey-is-not-expected-to-play-this-week"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0037197",
+   "summary": "Pacheco has been practicing after an ankle injury and is reported to be in a good spot to return Sunday in Chicago. With Jahmyr Gibbs missing practice Thursday, he could get extra work if Gibbs sits, though Sione Vaki is also back at practice and no split has been reported.",
+   "impact": "up",
+   "confidence": "low",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/lions-bears-week-17-injury-222218395.html"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0040556",
+   "summary": "Kiner could have a much bigger role Sunday night against Denver. Rhamondre Stevenson missed practice Thursday with a knee injury and TreVeyon Henderson is still on injured reserve, which leaves Kiner and Lan Larison as the healthy backs. Stevenson has not been ruled out.",
+   "impact": "up",
+   "confidence": "low",
+   "sources": [
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/rhamondre-stevenson-downgraded-to-out-of-practice-thursday"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0035700",
+   "summary": "Jacobs missed Green Bay's first practice of the week Thursday with a quad injury that also bothered him in Week 15. The Packers do not play Houston until Monday night, so he has time, but watch the next practice reports.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/josh-jacobs-did-not-practice-on-thursday",
+    "https://sports.yahoo.com/nfl/articles/packers-injury-report-josh-jacobs-221325193.html"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-05T14:00Z"
+  },
+  {
+   "player_id": "00-0040718",
+   "summary": "Hunter is officially questionable for Saturday against Washington with a thumb injury. He missed last week's game and was limited in practice all week. Brian Thomas is out, so there may be work at receiver if Hunter plays, but his offensive role was not reported.",
+   "impact": "unclear",
+   "confidence": "high",
+   "sources": [
+    "https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/jaguars-list-travis-hunter-jessie-bates-as-questionable-to-play-on-saturday",
+    "https://sports.yahoo.com/nfl/articles/jaguars-commanders-injury-news-six-222539697.html"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-03T14:00Z"
+  },
+  {
+   "player_id": "00-0035689",
+   "summary": "Knox missed a second straight practice Thursday with ankle and knee injuries and is reported to be in a walking boot. He looks unlikely to play Sunday in Miami, though Buffalo has not ruled him out.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/dj-moore-dawson-knox-remain-220456170.html",
+    "https://sports.yahoo.com/nfl/articles/bills-tight-end-injuries-could-221132033.html"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0039373",
+   "summary": "Estime missed New Orleans's practice Thursday with an illness. He has not been ruled out for Sunday in Atlanta, so check the final injury report.",
+   "impact": "down",
+   "confidence": "medium",
+   "sources": [
+    "https://sports.yahoo.com/nfl/articles/falcons-vs-saints-injury-report-025452131.html",
+    "https://sports.yahoo.com/nfl/articles/thursday-saints-vs-falcons-injury-215739768.html"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-04T14:00Z"
+  },
+  {
+   "player_id": "00-0032950",
+   "summary": "Minnesota waived Wentz on Thursday, leaving Kirk Cousins as the starter with Kyler Murray and Max Brosmer behind him. Wentz could return to the practice squad if no team claims him, and the Giants are reported to be considering him.",
+   "impact": "unclear",
+   "confidence": "high",
+   "sources": [
+    "https://www.espn.com/nfl/story/_/id/50931510/vikings-glut-qbs-waive-veteran-carson-wentz",
+    "https://www.profootballrumors.com/2026/12/giants-to-consider-adding-carson-wentz"
+   ],
+   "created_at": "2027-01-01T15:32Z",
+   "expires_at": "2027-01-08T15:00Z"
   }
  ]
 }
